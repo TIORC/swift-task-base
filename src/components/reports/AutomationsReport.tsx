@@ -28,6 +28,9 @@ const descricaoCurta = (texto: string | null | undefined, limite = 260) => {
   return linha.length > limite ? `${linha.slice(0, limite - 1)}…` : linha;
 };
 
+// Grupo "sem responsável" no gráfico por pessoa e no filtro do detalhe.
+const NO_OWNER = "__sem_responsavel__";
+
 export function AutomationsReport() {
   const [period, setPeriod] = useState<Period>("month");
   const [specificMonth, setSpecificMonth] = useState<string>(() => new Date().toISOString().slice(0, 7));
@@ -37,15 +40,21 @@ export function AutomationsReport() {
   const { data, isLoading } = useQuery({
     queryKey: ["automations-report"],
     queryFn: async () => {
-      const [autosRes, timeRes, profilesRes] = await Promise.all([
+      const [autosRes, timeRes, profilesRes, assigneesRes, motivosRes] = await Promise.all([
         supabase.from("automations").select("*"),
         supabase.from("automation_time_logs").select("automation_id, user_id, duration_minutes"),
         supabase.from("profiles").select("id, full_name"),
+        // Várias pessoas por automação; assigned_to guarda só a primeira.
+        (supabase as any).from("automation_assignees").select("automation_id, user_id"),
+        // Motivos registrados (o PDF mostra o mais recente de cada automação).
+        (supabase as any).from("automation_motivos").select("automation_id, content, created_at").order("created_at", { ascending: false }),
       ]);
       return {
         autos: autosRes.data || [],
         times: timeRes.data || [],
         profiles: profilesRes.data || [],
+        assignees: (assigneesRes.data || []) as { automation_id: string; user_id: string }[],
+        motivos: (motivosRes.data || []) as { automation_id: string; content: string; created_at: string }[],
       };
     },
   });
@@ -65,10 +74,16 @@ export function AutomationsReport() {
     else if (period === "quarter") cutoff = subMonths(now, 3);
     return data.autos.filter((a: any) => {
       const created = new Date(a.created_at);
-      if (cutoff && created < cutoff) return false;
-      if (end && created >= end) return false;
       if (sector !== "all" && a.sector !== sector) return false;
-      return true;
+      if (!cutoff) return true;
+      // Criada depois do fim do período: fora.
+      if (end && created >= end) return false;
+      // Criada dentro do período: dentro.
+      if (created >= cutoff) return true;
+      // Criada antes do período: entra só se ainda estava aberta no início dele (ex.: em desenvolvimento desde a data X).
+      const encerrada = a.status === "completed" || a.status === "cancelled";
+      const fechadaEm = encerrada ? (a.completed_at ?? a.updated_at) : null;
+      return !fechadaEm || new Date(fechadaEm) >= cutoff;
     });
   }, [data, period, specificMonth, sector]);
 
@@ -105,36 +120,68 @@ export function AutomationsReport() {
     return Object.entries(map).map(([sector, m]) => ({ sector, ...m, hours: Math.round(m.minutes / 60 * 10) / 10 })).sort((a, b) => b.total - a.total);
   }, [filtered, data]);
 
+  // Responsáveis de cada automação: a lista nova (automation_assignees); sem ela, o assigned_to antigo.
+  const ownersByAuto = useMemo(() => {
+    const map = new Map<string, string[]>();
+    (data?.assignees || []).forEach((r) => {
+      map.set(r.automation_id, [...(map.get(r.automation_id) || []), r.user_id]);
+    });
+    (data?.autos || []).forEach((a: any) => {
+      if (!map.has(a.id)) map.set(a.id, a.assigned_to ? [a.assigned_to] : []);
+    });
+    return map;
+  }, [data]);
+
+  // Nome(s) para tabela, Excel e PDF: "Welder, Gabriel" quando há mais de um.
+  const nomesDo = (a: any) => {
+    const owners = ownersByAuto.get(a.id) ?? [];
+    if (owners.length === 0) return "Sem responsável";
+    return owners.map((id) => data?.profiles.find((p: any) => p.id === id)?.full_name || "N/A").join(", ");
+  };
+
+  // Motivo mais recente de cada automação (a lista vem do mais novo para o mais antigo).
+  const ultimoMotivo = useMemo(() => {
+    const map = new Map<string, { content: string; created_at: string }>();
+    (data?.motivos || []).forEach((m) => {
+      if (!map.has(m.automation_id)) map.set(m.automation_id, m);
+    });
+    return map;
+  }, [data]);
+
+  // Coluna Motivo do PDF: data do motivo + texto curto.
+  const motivoDo = (a: any) => {
+    const m = ultimoMotivo.get(a.id);
+    if (!m) return "—";
+    return `${format(new Date(m.created_at), "dd/MM/yyyy")}: ${descricaoCurta(m.content, 160)}`;
+  };
+
+  // Por pessoa: cada responsável conta na automação (por isso a soma pode passar do total de automações).
   const byOwner = useMemo(() => {
     if (!data) return [];
     const map: Record<string, { total: number; done: number; minutes: number }> = {};
-    // Automações sem responsável entram num grupo próprio, para o gráfico não ficar vazio
-    const NO_OWNER = "__sem_responsavel__";
-    const ownerKey = (a: any) => a.assigned_to || NO_OWNER;
-    filtered.forEach((a: any) => {
-      const key = ownerKey(a);
-      if (!map[key]) map[key] = { total: 0, done: 0, minutes: 0 };
-      map[key].total++;
-      if (a.status === "completed") map[key].done++;
-    });
-    const ids = new Map(filtered.map((a: any) => [a.id, ownerKey(a)]));
+    const minutesById = new Map<string, number>();
     data.times.forEach((t: any) => {
-      const owner = ids.get(t.automation_id);
-      if (owner && map[owner]) map[owner].minutes += t.duration_minutes || 0;
+      minutesById.set(t.automation_id, (minutesById.get(t.automation_id) || 0) + (t.duration_minutes || 0));
+    });
+    filtered.forEach((a: any) => {
+      const owners = ownersByAuto.get(a.id) ?? [];
+      const keys = owners.length > 0 ? owners : [NO_OWNER];
+      keys.forEach((key) => {
+        if (!map[key]) map[key] = { total: 0, done: 0, minutes: 0 };
+        map[key].total++;
+        if (a.status === "completed") map[key].done++;
+        map[key].minutes += minutesById.get(a.id) || 0;
+      });
     });
     return Object.entries(map).map(([uid, m]) => {
       if (uid === NO_OWNER) return { key: uid, name: "Sem responsável", fullName: "Sem responsável", ...m, hours: Math.round(m.minutes / 60 * 10) / 10 };
       const p = data.profiles.find((p: any) => p.id === uid);
       return { key: uid, name: p?.full_name?.split(" ")[0] || "N/A", fullName: p?.full_name || "Sem nome", ...m, hours: Math.round(m.minutes / 60 * 10) / 10 };
     }).sort((a, b) => b.done - a.done);
-  }, [filtered, data]);
+  }, [filtered, data, ownersByAuto]);
 
   const handleExport = () => {
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const profileName = (id: string | null) => {
-      if (!id) return "Sem responsável";
-      return data?.profiles.find((p: any) => p.id === id)?.full_name || "N/A";
-    };
     const minutesByAuto = new Map<string, number>();
     (data?.times || []).forEach((t: any) => {
       minutesByAuto.set(t.automation_id, (minutesByAuto.get(t.automation_id) || 0) + (t.duration_minutes || 0));
@@ -145,7 +192,7 @@ export function AutomationsReport() {
       descricaoLinha(a.description),
       STATUS_LABELS[a.status as keyof typeof STATUS_LABELS] || a.status,
       SECTOR_LABELS[a.sector] || a.sector || "",
-      profileName(a.assigned_to),
+      nomesDo(a),
       a.created_at ? format(new Date(a.created_at), "dd/MM/yyyy") : "",
       a.completed_at ? format(new Date(a.completed_at), "dd/MM/yyyy") : "",
       ((minutesByAuto.get(a.id) || 0) / 60).toFixed(2).replace(".", ","),
@@ -167,11 +214,6 @@ export function AutomationsReport() {
     (data?.times || []).forEach((t: any) => {
       minutesByAuto.set(t.automation_id, (minutesByAuto.get(t.automation_id) || 0) + (t.duration_minutes || 0));
     });
-    const profileName = (id: string | null) => {
-      if (!id) return "Sem responsável";
-      return data?.profiles.find((p: any) => p.id === id)?.full_name || "N/A";
-    };
-
     // Tempo no mesmo formato do resumo (ex.: 2h 24m); automação sem tempo lançado fica "—".
     const formatTempo = (minutes: number) => (minutes > 0 ? formatMinutes(minutes) : "—");
 
@@ -198,7 +240,8 @@ export function AutomationsReport() {
     };
     const statusRows = countBy(a => STATUS_LABELS[a.status as keyof typeof STATUS_LABELS] || a.status);
     const sectorRows = countBy(a => SECTOR_LABELS[a.sector] || a.sector || "—");
-    const ownerRows = countBy(a => profileName(a.assigned_to));
+    // Grupo igual ao nome(s) na tabela: a pizza soma 100% mesmo com automações de duas pessoas.
+    const ownerRows = countBy(a => nomesDo(a));
 
     // withSplit: barra verde = concluídas e azul = em aberto, com o texto "X de Y concluídas".
     const drawBars = (x: number, y: number, title: string, rows: { label: string; value: number; done?: number }[], withSplit: boolean) => {
@@ -301,15 +344,15 @@ export function AutomationsReport() {
     doc.addPage();
     autoTable(doc, {
       startY: 20,
-      head: [["Automação", "Descrição", "Status", "Setor", "Responsável", "Criada em", "Concluída em", "Tempo gasto"]],
+      head: [["Automação", "Motivo", "Status", "Setor", "Responsável", "Criada em", "Concluída em", "Tempo gasto"]],
       foot: [["Total", "", "", "", "", "", "", formatMinutes(kpis.minutes)]],
       footStyles: { fontStyle: "bold", fillColor: [243, 244, 246], textColor: 30 },
       body: filtered.map((a: any) => [
         a.title,
-        descricaoCurta(a.description),
+        motivoDo(a),
         STATUS_LABELS[a.status as keyof typeof STATUS_LABELS] || a.status,
         SECTOR_LABELS[a.sector] || a.sector || "",
-        profileName(a.assigned_to),
+        nomesDo(a),
         a.created_at ? format(new Date(a.created_at), "dd/MM/yyyy") : "",
         a.completed_at ? format(new Date(a.completed_at), "dd/MM/yyyy") : "",
         formatTempo(minutesByAuto.get(a.id) || 0),
@@ -464,7 +507,10 @@ export function AutomationsReport() {
           </DialogHeader>
           <div className="max-h-[60vh] overflow-y-auto space-y-2">
             {ownerDetail && filtered
-              .filter((a: any) => (a.assigned_to || "__sem_responsavel__") === ownerDetail.key)
+              .filter((a: any) => {
+                const owners = ownersByAuto.get(a.id) ?? [];
+                return (owners.length > 0 ? owners : [NO_OWNER]).includes(ownerDetail.key);
+              })
               .map((a: any) => (
                 <div key={a.id} className="flex items-center justify-between gap-3 rounded-lg bg-muted/30 p-2.5">
                   <div className="min-w-0">

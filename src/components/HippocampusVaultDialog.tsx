@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Lock, Eye, EyeOff, Copy, Trash2 } from "lucide-react";
@@ -55,6 +57,102 @@ const decodeCredential = (raw: string): VaultCredential | null => {
 
 // As funções do cofre ainda não estão nos tipos gerados do Supabase.
 const db = supabase as any;
+
+interface VaultTutorial {
+  id: string;
+  title: string;
+  body: string;
+  created_at: string;
+}
+
+// Aba Tutoriais: os membros do cofre adicionam e excluem tutoriais (tabela hippocampus_tutorials).
+function VaultTutorials() {
+  const [tutorials, setTutorials] = useState<VaultTutorial[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await db.rpc("hippocampus_tutorials_list");
+      if (cancelled) return;
+      if (error) toast.error(error.message);
+      else setTutorials((data ?? []) as VaultTutorial[]);
+      setLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleAdd = async () => {
+    if (!title.trim()) return;
+    setBusy(true);
+    try {
+      const { data, error } = await db.rpc("hippocampus_tutorials_add", { p_title: title, p_body: body });
+      if (error) throw error;
+      setTutorials((prev) => [data as VaultTutorial, ...prev]);
+      setTitle("");
+      setBody("");
+      toast.success("Tutorial adicionado");
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm("Excluir este tutorial?")) return;
+    try {
+      const { error } = await db.rpc("hippocampus_tutorials_delete", { p_id: id });
+      if (error) throw error;
+      setTutorials((prev) => prev.filter((t) => t.id !== id));
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start">
+      <div className="space-y-3 rounded-lg border p-3">
+        <div className="space-y-2">
+          <Label htmlFor="tutorial-title">Título</Label>
+          <Input id="tutorial-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="tutorial-body">Texto</Label>
+          <Textarea id="tutorial-body" rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
+        </div>
+        <div className="flex justify-end">
+          <Button size="sm" onClick={handleAdd} disabled={busy || !title.trim()}>Adicionar tutorial</Button>
+        </div>
+      </div>
+
+      <div className="min-w-0">
+        {loading ? (
+          <p className="text-sm text-muted-foreground">Carregando tutoriais...</p>
+        ) : tutorials.length === 0 ? (
+          <p className="text-center text-sm text-muted-foreground py-6">Nenhum tutorial ainda.</p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {tutorials.map((t) => (
+              <section key={t.id} className="min-w-0 rounded-lg border p-3 space-y-2">
+                <div className="flex items-start gap-2">
+                  <h3 className="min-w-0 flex-1 font-semibold text-sm break-words">{t.title}</h3>
+                  <Button size="sm" variant="ghost" className="text-destructive ml-auto" onClick={() => handleDelete(t.id)} aria-label="Excluir tutorial">
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                </div>
+                {t.body && <p className="text-sm text-muted-foreground whitespace-pre-wrap break-words">{t.body}</p>}
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 // Campo de palavra-chave com botão para mostrar/ocultar o texto.
 function PasswordInput({ id, value, onChange, onKeyDown, autoFocus }: {
@@ -112,6 +210,7 @@ type Phase = "loading" | "setup" | "unlock" | "unlocked";
 
 export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [phase, setPhase] = useState<Phase>("loading");
+  const [tab, setTab] = useState("cofre");
   const [keyword, setKeyword] = useState(""); // validada, fica só em memória
   const [input, setInput] = useState("");
   const [confirmInput, setConfirmInput] = useState("");
@@ -128,10 +227,13 @@ export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; 
   const [confirmNewKey, setConfirmNewKey] = useState("");
   const { user } = useAuth();
   const isOwner = (user?.email ?? "").trim().toLowerCase() === VAULT_OWNER_EMAIL;
+  // Modal largo só com o cofre aberto; antes disso fica o modal pequeno da palavra-chave.
+  const wide = phase === "unlocked";
 
   useEffect(() => {
     if (!open) {
       setPhase("loading");
+      setTab("cofre");
       setKeyword("");
       setInput("");
       setConfirmInput("");
@@ -176,6 +278,7 @@ export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; 
       setChanging(false);
       setNewKey("");
       setConfirmNewKey("");
+      setTab("cofre");
       setPhase("unlock");
       setError("O cofre fechou automaticamente após 5 minutos. Abra novamente.");
     }, 5 * 60 * 1000);
@@ -275,149 +378,177 @@ export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+      <DialogContent
+        className={
+          wide
+            ? "flex max-w-none flex-col overflow-hidden w-[calc(100vw-1rem)] h-[calc(100dvh-1rem)] p-4 sm:w-[calc(100vw-3rem)] sm:h-[calc(100dvh-3rem)] sm:p-6"
+            : "max-w-lg max-h-[85vh] overflow-y-auto"
+        }
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-red-600">
             <Lock className="h-5 w-5" /> Cofre do Hipocampo
           </DialogTitle>
         </DialogHeader>
 
-        {phase === "loading" && <p className="text-sm text-muted-foreground">Carregando...</p>}
+        <Tabs
+          value={wide ? tab : "cofre"}
+          onValueChange={setTab}
+          className={wide ? "flex min-h-0 flex-1 flex-col" : undefined}
+        >
+          {wide && (
+            <TabsList className="grid w-full max-w-xs grid-cols-2">
+              <TabsTrigger value="cofre">Cofre</TabsTrigger>
+              <TabsTrigger value="tutoriais">Tutoriais</TabsTrigger>
+            </TabsList>
+          )}
 
-        {phase === "setup" && (
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              O cofre ainda não tem palavra-chave. Defina uma agora: ela fica guardada no banco (como hash) e será pedida sempre que o cofre for aberto.
-            </p>
-            <div className="space-y-2">
-              <Label htmlFor="vault-new-key">Palavra-chave</Label>
-              <PasswordInput id="vault-new-key" value={input} onChange={(e) => setInput(e.target.value)} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="vault-confirm-key">Confirmar palavra-chave</Label>
-              <PasswordInput id="vault-confirm-key" value={confirmInput} onChange={(e) => setConfirmInput(e.target.value)} />
-            </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <DialogFooter>
-              <Button onClick={handleSetup} disabled={busy}>Definir palavra-chave</Button>
-            </DialogFooter>
-          </div>
-        )}
+          <TabsContent value="cofre" className={wide ? "mt-3 min-h-0 flex-1 overflow-y-auto pr-1" : undefined}>
+            {phase === "loading" && <p className="text-sm text-muted-foreground">Carregando...</p>}
 
-        {phase === "unlock" && (
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="vault-key">Palavra-chave</Label>
-              <PasswordInput
-                id="vault-key"
-                autoFocus
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") handleUnlock(); }}
-              />
-            </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <DialogFooter>
-              <Button onClick={handleUnlock} disabled={busy || !input}>Abrir cofre</Button>
-            </DialogFooter>
-          </div>
-        )}
-
-        {phase === "unlocked" && (
-          <div className="space-y-5">
-            <div className="space-y-3 rounded-lg border p-3">
-              <div className="space-y-2">
-                <Label htmlFor="vault-item-title">Título</Label>
-                <Input id="vault-item-title" value={title} onChange={(e) => setTitle(e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="vault-item-login">Login</Label>
-                <Input id="vault-item-login" value={login} onChange={(e) => setLogin(e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="vault-item-senha">Senha</Label>
-                <PasswordInput id="vault-item-senha" value={senha} onChange={(e) => setSenha(e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="vault-item-caminho">Caminho</Label>
-                <Input id="vault-item-caminho" value={caminho} onChange={(e) => setCaminho(e.target.value)} />
-              </div>
-              <div className="flex justify-end">
-                <Button size="sm" onClick={handleAdd} disabled={!title.trim()}>Guardar no cofre</Button>
-              </div>
-            </div>
-
-            {items.length === 0 ? (
-              <p className="text-center text-sm text-muted-foreground py-6">O cofre está vazio.</p>
-            ) : (
-              <div className="space-y-3">
-                {items.map((it) => {
-                  const show = !!revealed[it.id];
-                  const cred = decodeCredential(it.content);
-                  return (
-                    <div key={it.id} className="rounded-lg border border-red-800 bg-red-900 text-white p-3 space-y-2">
-                      {it.title && <h3 className="font-semibold text-sm break-words">{it.title}</h3>}
-                      {cred ? (
-                        <div className="space-y-1 text-sm text-red-100">
-                          <CredentialRow label="Login" value={cred.login} show={show} />
-                          <CredentialRow label="Senha" value={cred.senha} show={show} />
-                          <CredentialRow label="Caminho" value={cred.caminho} show={show} />
-                        </div>
-                      ) : (
-                        <div className="text-sm text-red-100 whitespace-pre-wrap break-words">
-                          {show ? it.content : "••••••••••••"}
-                        </div>
-                      )}
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="outline" onClick={() => setRevealed((r) => ({ ...r, [it.id]: !show }))}>
-                          {show ? <EyeOff className="h-3 w-3 mr-1" /> : <Eye className="h-3 w-3 mr-1" />}
-                          {show ? "Ocultar" : "Revelar"}
-                        </Button>
-                        {show && !cred && (
-                          <Button size="sm" variant="outline" onClick={() => { navigator.clipboard.writeText(it.content); toast.success("Copiado"); }}>
-                            <Copy className="h-3 w-3 mr-1" /> Copiar
-                          </Button>
-                        )}
-                        <Button size="sm" variant="ghost" className="text-destructive ml-auto" onClick={() => handleDelete(it.id)}>
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
+            {phase === "setup" && (
+              <div className="mx-auto w-full max-w-md space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  O cofre ainda não tem palavra-chave. Defina uma agora: ela fica guardada no banco (como hash) e será pedida sempre que o cofre for aberto.
+                </p>
+                <div className="space-y-2">
+                  <Label htmlFor="vault-new-key">Palavra-chave</Label>
+                  <PasswordInput id="vault-new-key" value={input} onChange={(e) => setInput(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="vault-confirm-key">Confirmar palavra-chave</Label>
+                  <PasswordInput id="vault-confirm-key" value={confirmInput} onChange={(e) => setConfirmInput(e.target.value)} />
+                </div>
+                {error && <p className="text-sm text-destructive">{error}</p>}
+                <DialogFooter>
+                  <Button onClick={handleSetup} disabled={busy}>Definir palavra-chave</Button>
+                </DialogFooter>
               </div>
             )}
-            {isOwner && (
-              <div className="border-t pt-4">
-                {!changing ? (
-                  <div className="flex justify-end">
-                    <Button size="sm" variant="outline" onClick={() => { setChanging(true); setError(null); }}>
-                      Alterar palavra-chave
-                    </Button>
+
+            {phase === "unlock" && (
+              <div className="mx-auto w-full max-w-md space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="vault-key">Palavra-chave</Label>
+                  <PasswordInput
+                    id="vault-key"
+                    autoFocus
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") handleUnlock(); }}
+                  />
+                </div>
+                {error && <p className="text-sm text-destructive">{error}</p>}
+                <DialogFooter>
+                  <Button onClick={handleUnlock} disabled={busy || !input}>Abrir cofre</Button>
+                </DialogFooter>
+              </div>
+            )}
+
+            {phase === "unlocked" && (
+              <div className="grid gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start">
+                <div className="space-y-3 rounded-lg border p-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="vault-item-title">Título</Label>
+                    <Input id="vault-item-title" value={title} onChange={(e) => setTitle(e.target.value)} />
                   </div>
-                ) : (
-                  <div className="space-y-3 rounded-lg border p-3">
-                    <div className="space-y-2">
-                      <Label htmlFor="vault-new-key-change">Nova palavra-chave</Label>
-                      <PasswordInput id="vault-new-key-change" value={newKey} onChange={(e) => setNewKey(e.target.value)} />
+                  <div className="space-y-2">
+                    <Label htmlFor="vault-item-login">Login</Label>
+                    <Input id="vault-item-login" value={login} onChange={(e) => setLogin(e.target.value)} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="vault-item-senha">Senha</Label>
+                    <PasswordInput id="vault-item-senha" value={senha} onChange={(e) => setSenha(e.target.value)} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="vault-item-caminho">Caminho</Label>
+                    <Input id="vault-item-caminho" value={caminho} onChange={(e) => setCaminho(e.target.value)} />
+                  </div>
+                  <div className="flex justify-end">
+                    <Button size="sm" onClick={handleAdd} disabled={!title.trim()}>Guardar no cofre</Button>
+                  </div>
+                </div>
+
+                <div className="min-w-0">
+                  {items.length === 0 ? (
+                    <p className="text-center text-sm text-muted-foreground py-6">O cofre está vazio.</p>
+                  ) : (
+                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                      {items.map((it) => {
+                        const show = !!revealed[it.id];
+                        const cred = decodeCredential(it.content);
+                        return (
+                          <div key={it.id} className="min-w-0 rounded-lg border border-red-800 bg-red-900 text-white p-3 space-y-2">
+                            {it.title && <h3 className="font-semibold text-sm break-words">{it.title}</h3>}
+                            {cred ? (
+                              <div className="space-y-1 text-sm text-red-100">
+                                <CredentialRow label="Login" value={cred.login} show={show} />
+                                <CredentialRow label="Senha" value={cred.senha} show={show} />
+                                <CredentialRow label="Caminho" value={cred.caminho} show={show} />
+                              </div>
+                            ) : (
+                              <div className="text-sm text-red-100 whitespace-pre-wrap break-words">
+                                {show ? it.content : "••••••••••••"}
+                              </div>
+                            )}
+                            <div className="flex gap-2">
+                              <Button size="sm" variant="outline" onClick={() => setRevealed((r) => ({ ...r, [it.id]: !show }))}>
+                                {show ? <EyeOff className="h-3 w-3 mr-1" /> : <Eye className="h-3 w-3 mr-1" />}
+                                {show ? "Ocultar" : "Revelar"}
+                              </Button>
+                              {show && !cred && (
+                                <Button size="sm" variant="outline" onClick={() => { navigator.clipboard.writeText(it.content); toast.success("Copiado"); }}>
+                                  <Copy className="h-3 w-3 mr-1" /> Copiar
+                                </Button>
+                              )}
+                              <Button size="sm" variant="ghost" className="text-destructive ml-auto" onClick={() => handleDelete(it.id)}>
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="vault-confirm-new-key">Confirmar nova palavra-chave</Label>
-                      <PasswordInput id="vault-confirm-new-key" value={confirmNewKey} onChange={(e) => setConfirmNewKey(e.target.value)} />
-                    </div>
-                    {error && <p className="text-sm text-destructive">{error}</p>}
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="ghost" onClick={() => { setChanging(false); setNewKey(""); setConfirmNewKey(""); setError(null); }}>
-                        Cancelar
-                      </Button>
-                      <Button size="sm" onClick={handleChangeKeyword} disabled={busy}>Salvar nova palavra-chave</Button>
-                    </div>
+                  )}
+                </div>
+
+                {isOwner && (
+                  <div className="border-t pt-4 lg:col-span-2">
+                    {!changing ? (
+                      <div className="flex justify-end">
+                        <Button size="sm" variant="outline" onClick={() => { setChanging(true); setError(null); }}>
+                          Alterar palavra-chave
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="mx-auto w-full max-w-md space-y-3 rounded-lg border p-3">
+                        <div className="space-y-2">
+                          <Label htmlFor="vault-new-key-change">Nova palavra-chave</Label>
+                          <PasswordInput id="vault-new-key-change" value={newKey} onChange={(e) => setNewKey(e.target.value)} />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="vault-confirm-new-key">Confirmar nova palavra-chave</Label>
+                          <PasswordInput id="vault-confirm-new-key" value={confirmNewKey} onChange={(e) => setConfirmNewKey(e.target.value)} />
+                        </div>
+                        {error && <p className="text-sm text-destructive">{error}</p>}
+                        <div className="flex justify-end gap-2">
+                          <Button size="sm" variant="ghost" onClick={() => { setChanging(false); setNewKey(""); setConfirmNewKey(""); setError(null); }}>
+                            Cancelar
+                          </Button>
+                          <Button size="sm" onClick={handleChangeKeyword} disabled={busy}>Salvar nova palavra-chave</Button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
             )}
-          </div>
-        )}
+          </TabsContent>
+
+          <TabsContent value="tutoriais" className="mt-3 min-h-0 flex-1 overflow-y-auto pr-1">
+            <VaultTutorials />
+          </TabsContent>
+        </Tabs>
       </DialogContent>
     </Dialog>
   );

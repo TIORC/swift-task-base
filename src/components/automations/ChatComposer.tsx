@@ -20,6 +20,8 @@ interface Props {
   variant?: "default" | "dark";
   /** Recebe o texto e as imagens. Devolve true quando enviou, para limpar o campo. */
   onSend: (content: string, files: File[]) => Promise<boolean>;
+  /** Limite do texto: o chat usa 2000; o motivo da automação, 10.000. */
+  maxLength?: number;
 }
 
 /**
@@ -27,7 +29,7 @@ interface Props {
  * Enter envia, Shift+Enter quebra a linha. Não sabe onde guarda a imagem:
  * quem envia (dev ou solicitante) decide como fazer o upload.
  */
-export function ChatComposer({ placeholder, busy, variant = "default", onSend }: Props) {
+export function ChatComposer({ placeholder, busy, variant = "default", onSend, maxLength = 2000 }: Props) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -150,7 +152,7 @@ export function ChatComposer({ placeholder, busy, variant = "default", onSend }:
             }
           }}
           rows={2}
-          maxLength={2000}
+          maxLength={maxLength}
           placeholder={placeholder}
           className={fieldClass}
         />
@@ -166,7 +168,7 @@ export function ChatComposer({ placeholder, busy, variant = "default", onSend }:
         </Button>
       </div>
       <p className={cn("mt-1 text-[10px]", dark ? "text-white/35" : "text-muted-foreground")}>
-        Enter envia · Shift+Enter quebra a linha · Ctrl+V cola print
+        Enter envia · Shift+Enter quebra a linha · Ctrl+V cola print{text.length > 0 && ` · ${text.length}/${maxLength}`}
       </p>
     </div>
   );

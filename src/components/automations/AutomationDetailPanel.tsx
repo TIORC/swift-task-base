@@ -17,7 +17,7 @@ import {
 } from "@/types/automation";
 import { SECTORS } from "@/types/sectors";
 import { useUpdateAutomation } from "@/hooks/useAutomationsData";
-import { useAutomationSubtasks, useCreateSubtask, useUpdateSubtask, useDeleteSubtask } from "@/hooks/useAutomationsData";
+import { useAutomationSubtasks } from "@/hooks/useAutomationsData";
 import { useAutomationBlockers, useCreateBlocker, useResolveBlocker } from "@/hooks/useAutomationsData";
 import { useAutomationEvents } from "@/hooks/useAutomationsData";
 import { useAutomationTimeLogs, useCreateTimeLog, useXpSettings } from "@/hooks/useAutomationsData";
@@ -28,7 +28,7 @@ import { formatTime, formatMinutes } from "@/hooks/useTimeTracker";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
-  CheckCircle2, Clock, Code2, FileText, History,
+  CheckCircle2, ClipboardList, Clock, Code2, FileText, History,
   Lock, MessageSquare, Paperclip, Play, Plus, Square, Timer, X,
   Sparkles, RefreshCcw, Unlock, CalendarClock, Check, User, Users,
 } from "lucide-react";
@@ -60,7 +60,7 @@ function isChangeEvent(ev: { event_type: string; metadata?: unknown; description
 const MODAL_TABS: { value: string; label: string; Icon: LucideIcon }[] = [
   { value: "details", label: "Dados", Icon: FileText },
   { value: "responsaveis", label: "Responsáveis", Icon: Users },
-  { value: "tarefas", label: "Tarefas", Icon: Code2 },
+  { value: "motivos", label: "Motivos", Icon: ClipboardList },
   { value: "comments", label: "Chat", Icon: MessageSquare },
   { value: "files", label: "Anexos", Icon: Paperclip },
   { value: "blockers", label: "Bloq.", Icon: Lock },
@@ -69,6 +69,7 @@ const MODAL_TABS: { value: string; label: string; Icon: LucideIcon }[] = [
 ];
 
 import { AutomationComments } from "@/components/automations/AutomationComments";
+import { AutomationMotivos, MotivoAtualCard } from "@/components/automations/AutomationMotivos";
 import { ChangeRequestsCard } from "@/components/automations/ChangeRequestsCard";
 import { RequestDescription } from "@/components/automations/RequestDescription";
 import { AutomationAttachments } from "@/components/automations/AutomationAttachments";
@@ -92,9 +93,6 @@ export function AutomationDetailPanel({ automation, open, onClose, profileMap, p
   const { user } = useAuth();
   const { profile, roles } = useUserRole();
   const { data: subtasks = [] } = useAutomationSubtasks(automation?.id ?? null);
-  const createSubtask = useCreateSubtask();
-  const updateSubtask = useUpdateSubtask();
-  const deleteSubtask = useDeleteSubtask();
   const { data: blockers = [] } = useAutomationBlockers(automation?.id ?? null);
   const createBlocker = useCreateBlocker();
   const resolveBlocker = useResolveBlocker();
@@ -113,7 +111,7 @@ export function AutomationDetailPanel({ automation, open, onClose, profileMap, p
   // Só o líder convida responsáveis e define o XP da automação.
   const canEditTeam = profile === "lider" || profile === "admin";
 
-  const [newSubtask, setNewSubtask] = useState("");
+  const [tab, setTab] = useState("details");
   const [newBlockerType, setNewBlockerType] = useState("other");
   const [newBlockerDesc, setNewBlockerDesc] = useState("");
   const [timeMinutes, setTimeMinutes] = useState("");
@@ -173,17 +171,6 @@ export function AutomationDetailPanel({ automation, open, onClose, profileMap, p
   // Sistema ou Automação — a classificação escolhida pelo solicitante na entrada.
   const kind = requestKind(a.request_kind);
   const healthStyle = { background: healthDot, "--pulse-color": healthPulse } as CSSProperties;
-
-  const handleAddSubtask = () => {
-    if (!newSubtask.trim()) return;
-    createSubtask.mutate({
-      automation_id: a.id,
-      title: newSubtask,
-      deadline: new Date().toISOString(),
-      sort_order: subtasks.length,
-    });
-    setNewSubtask("");
-  };
 
   const handleAddBlocker = () => {
     if (!newBlockerDesc.trim()) return;
@@ -276,7 +263,10 @@ export function AutomationDetailPanel({ automation, open, onClose, profileMap, p
         </DialogHeader>
 
         {/* ═══ ABAS — versão compacta ═══ */}
-        <Tabs defaultValue="details" className="flex-1 flex flex-col overflow-hidden">
+        <Tabs value={tab} onValueChange={setTab} className="flex-1 flex flex-col overflow-hidden">
+          {!["completed", "cancelled"].includes(a.status) && (
+            <MotivoAtualCard automationId={a.id} onOpen={() => setTab("motivos")} />
+          )}
           <TabsList className="m-tab-bar flex h-auto w-full items-stretch justify-start gap-1 overflow-x-auto rounded-none border-b border-border bg-background px-4 pt-2 scrollbar-thin">
             {MODAL_TABS.map(({ value, label, Icon }) => (
               <TabsTrigger
@@ -573,106 +563,8 @@ export function AutomationDetailPanel({ automation, open, onClose, profileMap, p
               </div>
             </TabsContent>
 
-            <TabsContent value="tarefas" className="mt-4 space-y-3">
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <div className="text-[13px] font-bold text-foreground">Tarefas técnicas</div>
-                <div className="text-xs text-muted-foreground tabular-nums">{execDone}/{execTotal} concluídas</div>
-              </div>
-
-              {subtasks.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-7 text-center">
-                  <b className="mb-1 block text-sm text-foreground">
-                    {!readOnly ? "Crie a primeira tarefa técnica" : "Nenhuma tarefa criada ainda"}
-                  </b>
-                  <span className="text-[13px] text-muted-foreground">
-                    {!readOnly
-                      ? "Quebre a execução em etapas (ex: levantamento, desenvolvimento, testes). Cada tarefa concluída gera XP."
-                      : "A equipe técnica ainda não criou tarefas para esta automação."}
-                  </span>
-                </div>
-              ) : (
-                <div className="scrollbar-thin max-h-[45vh] space-y-2 overflow-y-auto overflow-x-hidden pr-1">
-                  {subtasks.map(st => {
-                    return (
-                      <div key={st.id} className="group flex items-center gap-3 rounded-[10px] border border-border bg-card/60 px-3 py-2.5">
-                        <button
-                          disabled={readOnly}
-                          onClick={() => updateSubtask.mutate({ id: st.id, completed: !st.completed, automation_id: st.automation_id })}
-                          aria-label={st.completed ? "Desmarcar tarefa" : "Concluir tarefa"}
-                          className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border-2 border-primary transition-colors ${st.completed ? "bg-primary" : "bg-transparent"} ${readOnly ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-primary/20"}`}
-                        >
-                          {st.completed && <Check className="h-3 w-3 text-white" strokeWidth={3} />}
-                        </button>
-                        <div className="min-w-0 flex-1">
-                          <p className={`text-[13px] leading-snug ${st.completed ? "line-through text-muted-foreground" : ""}`}>{st.title}</p>
-                          {st.completed && st.completed_at && (
-                            <p className="mt-0.5 text-[10px] text-muted-foreground">
-                              Concluída em {format(new Date(st.completed_at), "dd/MM/yy HH:mm", { locale: ptBR })}
-                              {st.completed_by ? ` • ${profileMap[st.completed_by] || ""}` : ""}
-                            </p>
-                          )}
-                        </div>
-                        <span
-                          className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary"
-                          title={xpBadgeTitle}
-                        >
-                          +{perTaskXp} XP
-                        </span>
-                        <SubtaskTimerButton automationId={a.id} subtaskId={st.id} baseMinutes={subtaskMinutes[st.id] || 0} enabled={!readOnly} completed={st.completed} />
-                        {!readOnly && (
-                          <>
-                            <Input
-                              type="date"
-                              value={st.deadline ? st.deadline.substring(0, 10) : ""}
-                              onChange={e => updateSubtask.mutate({
-                                id: st.id,
-                                automation_id: st.automation_id,
-                                deadline: e.target.value ? new Date(e.target.value).toISOString() : null,
-                              })}
-                              className="h-7 w-[122px] text-xs"
-                              aria-label={`Prazo de ${st.title}`}
-                            />
-                            <button
-                              onClick={() => deleteSubtask.mutate(st.id)}
-                              className="shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
-                            >
-                              <X className="h-4 w-4" />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {isSolicitante && (
-                <p className="text-[11px] text-muted-foreground rounded-lg bg-muted/40 px-3 py-2">
-                  Acompanhe aqui as tarefas técnicas. Só o desenvolvedor cria e conclui tarefas — a
-                  porcentagem de conclusão exibida acima é informada pela equipe técnica.
-                </p>
-              )}
-
-              {!readOnly && (
-                <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2">
-                  <Input
-                    value={newSubtask}
-                    onChange={e => setNewSubtask(e.target.value)}
-                    onKeyDown={e => e.key === "Enter" && handleAddSubtask()}
-                    placeholder="Nova tarefa técnica..."
-                    className="h-9 flex-1 border-0 bg-transparent px-1 shadow-none focus-visible:ring-0"
-                  />
-                  <Button
-                    size="sm"
-                    onClick={handleAddSubtask}
-                    disabled={!newSubtask.trim()}
-                    className="h-9 w-9 shrink-0 p-0"
-                    aria-label="Adicionar tarefa"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </Button>
-                </div>
-              )}
+            <TabsContent value="motivos" className="mt-4">
+              <AutomationMotivos automationId={a.id} canManage={!readOnly} />
             </TabsContent>
 
             {/* ─── Comments Tab ─── */}
