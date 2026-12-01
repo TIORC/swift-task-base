@@ -109,7 +109,7 @@ export function AppSidebar() {
 
       <Separator className="bg-sidebar-border" />
 
-      <SidebarContent className="px-2 sidebar-blue-scrollbar">
+      <SidebarContent className="px-2 scrollbar-azul">
         <SidebarGroup>
           <SidebarGroupLabel className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold px-3 mb-1">
             {groupLabel}

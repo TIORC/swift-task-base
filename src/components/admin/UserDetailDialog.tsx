@@ -268,7 +268,7 @@ export function UserDetailDialog({
                 Nenhum item em aberto atribuído a este colaborador.
               </p>
             ) : (
-              <div className="flex-1 min-h-0 rounded-lg border border-border divide-y divide-border overflow-y-auto">
+              <div className="scrollbar-azul flex-1 min-h-0 rounded-lg border border-border divide-y divide-border overflow-y-auto">
                 {assignments.map((a) => {
                   const k = keyOf(a);
                   return (

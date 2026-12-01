@@ -676,21 +676,21 @@ body[data-theme="almoxarifado"] :is(main, [role="dialog"], [role="alertdialog"])
 }
 
 /* Sidebar — scrollbar azul royal (#4169E1) */
-.sidebar-blue-scrollbar {
+.scrollbar-azul {
   scrollbar-width: thin;
   scrollbar-color: #4169e1 transparent;
 }
-.sidebar-blue-scrollbar::-webkit-scrollbar {
+.scrollbar-azul::-webkit-scrollbar {
   width: 8px;
 }
-.sidebar-blue-scrollbar::-webkit-scrollbar-track {
+.scrollbar-azul::-webkit-scrollbar-track {
   background: transparent;
 }
-.sidebar-blue-scrollbar::-webkit-scrollbar-thumb {
+.scrollbar-azul::-webkit-scrollbar-thumb {
   background-color: #4169e1;
   border-radius: 9999px;
 }
-.sidebar-blue-scrollbar::-webkit-scrollbar-thumb:hover {
+.scrollbar-azul::-webkit-scrollbar-thumb:hover {
   background-color: #2f52c9;
 }
 
