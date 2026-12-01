@@ -52,6 +52,33 @@ export const TI_TEAM: Record<string, { seedXp: number; note?: string }> = {
 };
 export const TI_TEAM_IDS = Object.keys(TI_TEAM);
 
+// Colaboradores removidos da gamificação (XP, contagens e medalhas não aparecem em lugar nenhum).
+// Os dados e o histórico de tarefas continuam no banco; só a exibição é suprimida.
+const GAMIFICATION_EXCLUDED_NAMES = ["sofia nardes"];
+
+// Data de entrada na TI, por nome (minúsculo). O tempo de casa é calculado a partir daqui.
+export const TI_START_DATES: Record<string, string> = {
+  "gabriel anacleto": "2026-05-25",
+  "welder silva santos": "2021-03-01",
+};
+
+/** Tempo decorrido desde uma data "YYYY-MM-DD", ex.: "6 meses e 6 dias TI". */
+export function formatTenure(isoDate: string, now: Date = new Date()): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const start = new Date(y, m - 1, d);
+  let months = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
+  const anchorOf = (k: number) => new Date(start.getFullYear(), start.getMonth() + k, start.getDate());
+  if (anchorOf(months) > now) months -= 1;
+  const days = Math.floor((now.getTime() - anchorOf(months).getTime()) / 86_400_000);
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  const parts: string[] = [];
+  if (years > 0) parts.push(`${years} ${years === 1 ? "ano" : "anos"}`);
+  if (rest > 0) parts.push(`${rest} ${rest === 1 ? "mês" : "meses"}`);
+  if (days > 0 || parts.length === 0) parts.push(`${days} ${days === 1 ? "dia" : "dias"}`);
+  return `${parts.join(" e ")} TI`;
+}
+
 export const XP_PER_TASK = 1;
 export const XP_PER_AUTOMATION = 50;
 /** Concluir uma solicitação de alteração vale este % do XP de uma automação (espelha xp_settings.xp_change_pct). */
@@ -137,7 +164,9 @@ export function useGamificationStats() {
     queryFn: async (): Promise<GamificationStat[]> => {
       const { data, error } = await (supabase as any).rpc("gamification_stats");
       if (error) throw error;
-      return ((data as any[]) || []).map((r) => ({
+      return ((data as any[]) || [])
+        .filter((r) => !GAMIFICATION_EXCLUDED_NAMES.includes(String(r.full_name || "").trim().toLowerCase()))
+        .map((r) => ({
         user_id: r.user_id,
         full_name: r.full_name || "Sem nome",
         avatar_url: r.avatar_url || null,

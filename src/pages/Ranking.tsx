@@ -1,4 +1,4 @@
-import { useRanking, useMyGamification, LEVELS, MEDAL_ICON, MEDAL_PER_TASKS, TI_TEAM, TI_TEAM_IDS, XP_CHANGE_PCT, XP_PER_AUTOMATION, XP_PER_TASK } from "@/hooks/useGamification";
+import { useRanking, useMyGamification, LEVELS, MEDAL_ICON, MEDAL_PER_TASKS, TI_TEAM, TI_TEAM_IDS, TI_START_DATES, formatTenure, XP_CHANGE_PCT, XP_PER_AUTOMATION, XP_PER_TASK } from "@/hooks/useGamification";
 import { useTeamMetrics } from "@/hooks/useTeamMetrics";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -39,7 +39,7 @@ const Ranking = () => {
     const remainingMinutes = totalMinutes % 60;
     return `${hours}h ${remainingMinutes}m`;
   };
-  const teamUsers = team ? team.users.filter((u) => tiUserIds.has(u.user_id)) : [];
+  const teamUsers = team ? team.users.filter((u) => tiUserIds.has(u.user_id) && u.full_name !== "Sofia Nardes") : [];
   const teamMinutes = teamUsers.reduce((s, u) => s + u.minutes, 0);
 
   return (
@@ -75,7 +75,8 @@ const Ranking = () => {
               {ranking.map((entry, i) => {
                 const podium = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : null;
                 const initials = entry.full_name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
-                const seedNote = TI_TEAM[entry.user_id]?.note;
+                const startIso = TI_START_DATES[entry.full_name.trim().toLowerCase()];
+                const seedNote = startIso ? formatTenure(startIso) : TI_TEAM[entry.user_id]?.note;
                 return (
                   <Card key={entry.user_id} className={`shadow-card transition-all duration-150 hover:shadow-card-hover ${i === 0 ? "ring-1 ring-primary/20" : ""}`}>
                     <CardContent className="flex items-center gap-4 py-4 px-5">

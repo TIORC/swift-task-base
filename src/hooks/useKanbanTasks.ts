@@ -38,7 +38,7 @@ export const KANBAN_COLUMNS: { status: KanbanStatus; title: string }[] = [
 export const toColumnStatus = (status: KanbanStatus): KanbanStatus => (status === "discarded" ? "review" : status);
 
 // Únicas pessoas que podem ser responsáveis por tarefas do Kanban (pelo primeiro nome).
-const KANBAN_RESPONSIBLE_FIRST_NAMES = ["welder", "angel", "sofia", "gabriel", "icaro"];
+const KANBAN_RESPONSIBLE_FIRST_NAMES = ["welder", "angel", "gabriel", "icaro"];
 
 // Primeiro nome, sem acento e em minúsculas: "Ícaro Silva" -> "icaro".
 export const firstNameKey = (fullName: string) =>

@@ -40,9 +40,9 @@ import { format } from "date-fns";
 // Limite por tarefa; o banco também impede a partir do mesmo número (ver migração de comentários).
 const MAX_COMMENTS = 1000;
 
-// "@TodosdoTI" marca o time de TI de uma vez (Gabriel, Welder, Angel e Sofia).
+// "@TodosdoTI" marca o time de TI de uma vez (Gabriel, Welder e Angel).
 const TODOS_TI_LABEL = "TodosdoTI";
-const TI_TEAM_FIRST_NAMES = ["gabriel", "welder", "angel", "sofia"];
+const TI_TEAM_FIRST_NAMES = ["gabriel", "welder", "angel"];
 const isTiTeamMember = (fullName: string | null) => !!fullName && TI_TEAM_FIRST_NAMES.includes(firstNameKey(fullName));
 
 const MAX_COMMENT_IMAGES = 5;
@@ -567,7 +567,7 @@ export function KanbanTaskDialog({ open, onOpenChange, task, defaultStatus = "ba
                       >
                         @{p.full_name}
                         {p.id === "todos-ti" && (
-                          <span className="ml-2 text-xs text-muted-foreground">Gabriel, Welder, Angel e Sofia</span>
+                          <span className="ml-2 text-xs text-muted-foreground">Gabriel, Welder e Angel</span>
                         )}
                       </button>
                     </li>

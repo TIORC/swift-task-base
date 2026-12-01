@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { Lock, Eye, EyeOff, Copy, Trash2 } from "lucide-react";
+import { Lock, Eye, EyeOff, Copy, Trash2, Lightbulb, BookOpen, Search, Pin, Baseline, Palette, BellPlus, UserPlus, Image as ImageIcon, MoreVertical, Undo2, Redo2 } from "lucide-react";
 import { toast } from "sonner";
+import { motion } from "framer-motion";
+import { VaultNoteComposer } from "@/components/vault/VaultNoteComposer";
+import { decodeNote, encodeNote, htmlToText, noteColorBg, sanitizeHtml, type VaultNote } from "@/components/vault/vault-note";
 
 // Quem pode ver o cofre. A verificação de verdade é feita no banco (migration
 // 20261112150000_hipocampo_cofre_compartilhado.sql); esta lista só esconde o botão.
@@ -66,7 +67,7 @@ interface VaultTutorial {
 }
 
 // Aba Tutoriais: os membros do cofre adicionam e excluem tutoriais (tabela hippocampus_tutorials).
-function VaultTutorials() {
+function VaultTutorials({ query }: { query: string }) {
   const [tutorials, setTutorials] = useState<VaultTutorial[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -113,42 +114,222 @@ function VaultTutorials() {
     }
   };
 
-  return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start">
-      <div className="space-y-3 rounded-lg border p-3">
-        <div className="space-y-2">
-          <Label htmlFor="tutorial-title">Título</Label>
-          <Input id="tutorial-title" value={title} onChange={(e) => setTitle(e.target.value)} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="tutorial-body">Texto</Label>
-          <Textarea id="tutorial-body" rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
-        </div>
-        <div className="flex justify-end">
-          <Button size="sm" onClick={handleAdd} disabled={busy || !title.trim()}>Adicionar tutorial</Button>
-        </div>
-      </div>
+  const q = query.trim().toLowerCase();
+  const visible = q ? tutorials.filter((t) => `${t.title} ${t.body}`.toLowerCase().includes(q)) : tutorials;
 
-      <div className="min-w-0">
-        {loading ? (
-          <p className="text-sm text-muted-foreground">Carregando tutoriais...</p>
-        ) : tutorials.length === 0 ? (
-          <p className="text-center text-sm text-muted-foreground py-6">Nenhum tutorial ainda.</p>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {tutorials.map((t) => (
-              <section key={t.id} className="min-w-0 rounded-lg border p-3 space-y-2">
-                <div className="flex items-start gap-2">
-                  <h3 className="min-w-0 flex-1 font-semibold text-sm break-words">{t.title}</h3>
-                  <Button size="sm" variant="ghost" className="text-destructive ml-auto" onClick={() => handleDelete(t.id)} aria-label="Excluir tutorial">
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
-                </div>
-                {t.body && <p className="text-sm text-muted-foreground whitespace-pre-wrap break-words">{t.body}</p>}
-              </section>
-            ))}
-          </div>
-        )}
+  return (
+    <div className="space-y-8">
+      <KeepComposer title={title} onTitle={setTitle} canSave={!!title.trim() && !busy} onSave={handleAdd}>
+        <textarea
+          rows={3}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder="Criar uma nota..."
+          className="w-full resize-none bg-transparent py-1.5 text-sm outline-none placeholder:text-muted-foreground"
+        />
+      </KeepComposer>
+
+      {loading ? (
+        <p className="text-center text-sm text-muted-foreground">Carregando tutoriais...</p>
+      ) : visible.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">{q ? "Nenhum resultado." : "Nenhum tutorial ainda."}</p>
+      ) : (
+        <div style={{ columnWidth: 240, columnGap: 16 }}>
+          {visible.map((t) => (
+            <KeepCard key={t.id} title={t.title} onDelete={() => handleDelete(t.id)}>
+              {t.body && <p className="whitespace-pre-wrap break-words text-sm">{t.body}</p>}
+            </KeepCard>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const KEEP_SHADOW = "shadow-[0_1px_2px_0_rgba(60,64,67,.3),0_2px_6px_2px_rgba(60,64,67,.15)]";
+
+// Caixa "Criar uma nota..." do Keep: fechada é uma barra; aberta mostra os campos e o botão Fechar (que salva).
+function KeepComposer({ title, onTitle, canSave, onSave, children }: {
+  title: string;
+  onTitle: (v: string) => void;
+  canSave: boolean;
+  onSave: () => void | Promise<void>;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const close = async () => {
+    if (canSave) await onSave();
+    setOpen(false);
+  };
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={`mx-auto flex h-12 w-full max-w-[600px] items-center rounded-lg bg-blue-900 px-4 text-left text-[15px] font-medium text-blue-100 ${KEEP_SHADOW}`}
+      >
+        Criar uma nota...
+      </button>
+    );
+  }
+  const toolIcons = [Baseline, Palette, BellPlus, UserPlus, ImageIcon, MoreVertical];
+  return (
+    <div className={`mx-auto w-full max-w-[600px] rounded-lg bg-blue-900 text-white [&_input::placeholder]:text-blue-200 [&_textarea::placeholder]:text-blue-200 ${KEEP_SHADOW}`}>
+      <div className="flex items-center pr-3">
+        <input
+          autoFocus
+          value={title}
+          onChange={(e) => onTitle(e.target.value)}
+          placeholder="Título"
+          className="w-full bg-transparent px-4 pb-1 pt-3 text-base font-medium outline-none"
+        />
+        <Pin className="mt-2 h-5 w-5 shrink-0 text-blue-200" aria-hidden />
+      </div>
+      <div className="space-y-1 px-4 pb-2">{children}</div>
+      <div className="flex items-center gap-1 px-2 pb-2 text-blue-200">
+        {toolIcons.map((Icon, i) => (
+          <span key={i} aria-hidden className="p-2"><Icon className="h-[18px] w-[18px]" /></span>
+        ))}
+        <span aria-hidden className="p-2 opacity-40"><Undo2 className="h-[18px] w-[18px]" /></span>
+        <span aria-hidden className="p-2 opacity-40"><Redo2 className="h-[18px] w-[18px]" /></span>
+        <button type="button" onClick={close} className="ml-auto rounded px-6 py-2 text-sm font-medium text-white hover:bg-white/10">
+          Fechar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function KeepField({ value, onChange, placeholder, type = "text" }: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  type?: string;
+}) {
+  return (
+    <input
+      type={type}
+      autoComplete={type === "password" ? "new-password" : "off"}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className="w-full bg-transparent py-1.5 text-sm outline-none"
+    />
+  );
+}
+
+// Cartão de nota: borda cinza, sombra ao passar o mouse e ações que só aparecem no hover.
+function KeepCard({ title, onDelete, actions, bg, fresh, children }: {
+  fresh?: boolean;
+  title?: string | null;
+  bg?: string | null;
+  onDelete: () => void;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <motion.div
+      // Nota recém-criada "voa" da caixa de criar (acima) até o lugar dela no mosaico.
+      initial={fresh ? { opacity: 0, y: -160, scale: 0.55 } : false}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ type: "spring", stiffness: 220, damping: 22 }}
+      style={bg ? { backgroundColor: bg, transformOrigin: "top center" } : { transformOrigin: "top center" }}
+      className={`group mb-4 break-inside-avoid rounded-lg border px-4 pt-4 transition-shadow ${bg ? "border-transparent text-white" : "border-border bg-card text-card-foreground"} hover:shadow-[0_1px_2px_0_rgba(60,64,67,.3),0_1px_3px_1px_rgba(60,64,67,.15)]`}>
+      {title && <h3 className="mb-3 break-words text-base font-medium">{title}</h3>}
+      <div className="space-y-1">{children}</div>
+      <div className="mt-2 flex items-center gap-1 pb-2 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
+        {actions}
+        <button type="button" onClick={onDelete} aria-label="Excluir" className="ml-auto rounded-full p-2 text-muted-foreground hover:bg-muted">
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+    </motion.div>
+  );
+}
+
+// Linha "Rótulo: valor" dentro do cartão, com botão de copiar no hover.
+function KeepLine({ label, value, masked }: { label: string; value: string; masked?: boolean }) {
+  if (!value) return null;
+  return (
+    <div className="group/line flex items-start gap-2 text-sm">
+      <span className="min-w-0 flex-1 break-all">
+        {label}: {masked ? "••••••••" : value}
+      </span>
+      <button
+        type="button"
+        onClick={() => { navigator.clipboard.writeText(value); toast.success(`${label} copiado`); }}
+        className="text-muted-foreground transition-opacity hover:text-foreground md:opacity-0 md:group-hover/line:opacity-100"
+        aria-label={`Copiar ${label}`}
+      >
+        <Copy className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
+// Cofre vermelho: corpo, porta com roda de trava e puxador.
+function VaultLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+      <rect x="2" y="3" width="28" height="23" rx="3.5" fill="#dc2626" />
+      <rect x="5" y="6" width="22" height="17" rx="2" fill="#991b1b" />
+      <rect x="7" y="8" width="18" height="13" rx="1.5" fill="#b91c1c" />
+      <circle cx="16" cy="14.5" r="4.6" fill="#fecaca" />
+      <circle cx="16" cy="14.5" r="2.2" fill="#dc2626" />
+      <path d="M16 9.4v2.2M16 17.4v2.2M10.9 14.5h2.2M18.9 14.5h2.2" stroke="#fecaca" strokeWidth="1.4" strokeLinecap="round" />
+      <rect x="6" y="26" width="4" height="3" rx="1" fill="#7f1d1d" />
+      <rect x="22" y="26" width="4" height="3" rx="1" fill="#7f1d1d" />
+    </svg>
+  );
+}
+
+// Moldura do Keep: barra superior com busca, menu lateral (Notas / Tutoriais) e área de notas.
+function KeepShell({ tab, onTab, query, onQuery, children }: {
+  tab: string;
+  onTab: (t: string) => void;
+  query: string;
+  onQuery: (q: string) => void;
+  children: React.ReactNode;
+}) {
+  const nav = [
+    { key: "cofre", label: "Notas", Icon: Lightbulb },
+    { key: "tutoriais", label: "Tutoriais", Icon: BookOpen },
+  ];
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-background text-foreground">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-3 pr-12 sm:h-16 sm:gap-4 sm:px-4">
+        <div className="flex shrink-0 items-center gap-2 xl:w-80">
+          <VaultLogo className="h-8 w-8 shrink-0" />
+          <span className="hidden whitespace-nowrap text-xl text-muted-foreground xl:inline">Cofre do Hipocampo - TI</span>
+        </div>
+        <div className="flex h-12 w-full max-w-[720px] items-center gap-3 rounded-lg bg-muted px-4 focus-within:bg-card focus-within:shadow-[0_1px_1px_0_rgba(65,69,73,.3),0_1px_3px_1px_rgba(65,69,73,.15)]">
+          <Search className="h-5 w-5 shrink-0 text-muted-foreground" />
+          <input
+            value={query}
+            onChange={(e) => onQuery(e.target.value)}
+            placeholder="Pesquisar"
+            className="w-full bg-transparent text-base outline-none placeholder:text-muted-foreground"
+          />
+        </div>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+        <nav className="flex shrink-0 gap-1 p-2 sm:w-16 sm:flex-col sm:items-center sm:px-2 sm:pt-2 lg:w-64 lg:items-stretch lg:pl-0">
+          {nav.map(({ key, label, Icon }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => onTab(key)}
+              title={label}
+              aria-label={label}
+              className={`flex h-12 items-center gap-4 rounded-full px-5 text-sm font-medium sm:w-12 sm:justify-center sm:px-0 lg:w-auto lg:justify-start lg:gap-6 lg:rounded-l-none lg:px-6 ${
+                tab === key ? "bg-red-600/25 text-red-100" : "hover:bg-muted"
+              }`}
+            >
+              <Icon className="h-5 w-5 shrink-0" /> <span className="sm:hidden lg:inline">{label}</span>
+            </button>
+          ))}
+        </nav>
+        <main className="min-w-0 flex-1 overflow-y-auto px-3 py-4 sm:px-5 sm:py-6 lg:px-8">{children}</main>
       </div>
     </div>
   );
@@ -186,42 +367,22 @@ function PasswordInput({ id, value, onChange, onKeyDown, autoFocus }: {
   );
 }
 
-// Uma linha de credencial (Login, Senha ou Caminho) com botão de copiar quando visível.
-function CredentialRow({ label, value, show }: { label: string; value: string; show: boolean }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="w-20 shrink-0 font-medium">{label}:</span>
-      <span className="min-w-0 flex-1 break-all">{show ? (value || "—") : "••••••••"}</span>
-      {show && value && (
-        <button
-          type="button"
-          onClick={() => { navigator.clipboard.writeText(value); toast.success(`${label} copiado`); }}
-          className="text-red-200 hover:text-white"
-          aria-label={`Copiar ${label}`}
-        >
-          <Copy className="h-3 w-3" />
-        </button>
-      )}
-    </div>
-  );
-}
 
 type Phase = "loading" | "setup" | "unlock" | "unlocked";
 
 export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [tab, setTab] = useState("cofre");
+  const [query, setQuery] = useState("");
   const [keyword, setKeyword] = useState(""); // validada, fica só em memória
   const [input, setInput] = useState("");
   const [confirmInput, setConfirmInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<VaultItem[]>([]);
+  const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [title, setTitle] = useState("");
-  const [login, setLogin] = useState("");
-  const [senha, setSenha] = useState("");
-  const [caminho, setCaminho] = useState("");
   const [changing, setChanging] = useState(false);
   const [newKey, setNewKey] = useState("");
   const [confirmNewKey, setConfirmNewKey] = useState("");
@@ -234,6 +395,7 @@ export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; 
     if (!open) {
       setPhase("loading");
       setTab("cofre");
+      setQuery("");
       setKeyword("");
       setInput("");
       setConfirmInput("");
@@ -241,9 +403,6 @@ export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; 
       setRevealed({});
       setError(null);
       setTitle("");
-      setLogin("");
-      setSenha("");
-      setCaminho("");
       setChanging(false);
       setNewKey("");
       setConfirmNewKey("");
@@ -271,19 +430,36 @@ export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; 
       setItems([]);
       setRevealed({});
       setTitle("");
-      setLogin("");
-      setSenha("");
-      setCaminho("");
       setInput("");
       setChanging(false);
       setNewKey("");
       setConfirmNewKey("");
       setTab("cofre");
+      setQuery("");
       setPhase("unlock");
       setError("O cofre fechou automaticamente após 5 minutos. Abra novamente.");
     }, 5 * 60 * 1000);
     return () => clearTimeout(timer);
   }, [phase]);
+
+  // Avisa dos lembretes vencidos enquanto o cofre está aberto.
+  const notifiedReminders = useRef(new Set<string>());
+  useEffect(() => {
+    if (phase !== "unlocked") return;
+    const check = () => {
+      const now = Date.now();
+      items.forEach((it) => {
+        const n = decodeNote(it.content);
+        if (n?.lembrete && new Date(n.lembrete).getTime() <= now && !notifiedReminders.current.has(it.id)) {
+          notifiedReminders.current.add(it.id);
+          toast(`Lembrete: ${it.title || htmlToText(n.html).slice(0, 60) || "nota do cofre"}`);
+        }
+      });
+    };
+    check();
+    const t = setInterval(check, 30000);
+    return () => clearInterval(t);
+  }, [phase, items]);
 
   const loadItems = async (kw: string) => {
     const { data, error } = await db.rpc("hippocampus_vault_list", { p_keyword: kw });
@@ -328,17 +504,18 @@ export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; 
     }
   };
 
-  const handleAdd = async () => {
-    if (!title.trim()) return;
-    const payload = encodeCredential({ login: login.trim(), senha, caminho: caminho.trim() });
+  const handleAdd = async (n: Omit<VaultNote, "tipo">) => {
+    const payload = encodeNote(n);
     try {
       const { error } = await db.rpc("hippocampus_vault_add", { p_keyword: keyword, p_title: title, p_content: payload });
       if (error) throw error;
       setTitle("");
-      setLogin("");
-      setSenha("");
-      setCaminho("");
-      await loadItems(keyword);
+      const before = new Set(items.map((i) => i.id));
+      const { data: list, error: listErr } = await db.rpc("hippocampus_vault_list", { p_keyword: keyword });
+      if (listErr) throw listErr;
+      const fresh = ((list ?? []) as VaultItem[]).filter((i) => !before.has(i.id)).map((i) => i.id);
+      setFreshIds(new Set(fresh));
+      setItems((list ?? []) as VaultItem[]);
       toast.success("Guardado no cofre");
     } catch (e: any) {
       toast.error(e.message);
@@ -376,144 +553,96 @@ export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; 
     }
   };
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className={
-          wide
-            ? "flex max-w-none flex-col overflow-hidden w-[calc(100vw-1rem)] h-[calc(100dvh-1rem)] p-4 sm:w-[calc(100vw-3rem)] sm:h-[calc(100dvh-3rem)] sm:p-6"
-            : "max-w-lg max-h-[85vh] overflow-y-auto"
-        }
-      >
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-red-600">
-            <Lock className="h-5 w-5" /> Cofre do Hipocampo
-          </DialogTitle>
-        </DialogHeader>
 
-        <Tabs
-          value={wide ? tab : "cofre"}
-          onValueChange={setTab}
-          className={wide ? "flex min-h-0 flex-1 flex-col" : undefined}
-        >
-          {wide && (
-            <TabsList className="grid w-full max-w-xs grid-cols-2">
-              <TabsTrigger value="cofre">Cofre</TabsTrigger>
-              <TabsTrigger value="tutoriais">Tutoriais</TabsTrigger>
-            </TabsList>
-          )}
+  const q = query.trim().toLowerCase();
+  const visibleItems = q
+    ? items.filter((it) => {
+        const c = decodeCredential(it.content);
+        const n = decodeNote(it.content);
+        const hay = c ? `${c.login} ${c.caminho}` : n ? `${htmlToText(n.html)} ${n.marcador ?? ""}` : it.content;
+        return `${it.title ?? ""} ${hay}`.toLowerCase().includes(q);
+      })
+    : items;
 
-          <TabsContent value="cofre" className={wide ? "mt-3 min-h-0 flex-1 overflow-y-auto pr-1" : undefined}>
-            {phase === "loading" && <p className="text-sm text-muted-foreground">Carregando...</p>}
+  if (wide) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="flex max-w-none flex-col gap-0 overflow-hidden border-border bg-background p-0 text-foreground w-[calc(100vw-1rem)] h-[calc(100dvh-1rem)] sm:w-[calc(100vw-3rem)] sm:h-[calc(100dvh-3rem)]">
+          <DialogTitle className="sr-only">Cofre do Hipocampo</DialogTitle>
+          <KeepShell tab={tab} onTab={setTab} query={query} onQuery={setQuery}>
+            {tab === "cofre" ? (
+              <div className="space-y-8">
+                <VaultNoteComposer title={title} onTitle={setTitle} onSave={handleAdd} />
 
-            {phase === "setup" && (
-              <div className="mx-auto w-full max-w-md space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  O cofre ainda não tem palavra-chave. Defina uma agora: ela fica guardada no banco (como hash) e será pedida sempre que o cofre for aberto.
-                </p>
-                <div className="space-y-2">
-                  <Label htmlFor="vault-new-key">Palavra-chave</Label>
-                  <PasswordInput id="vault-new-key" value={input} onChange={(e) => setInput(e.target.value)} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="vault-confirm-key">Confirmar palavra-chave</Label>
-                  <PasswordInput id="vault-confirm-key" value={confirmInput} onChange={(e) => setConfirmInput(e.target.value)} />
-                </div>
-                {error && <p className="text-sm text-destructive">{error}</p>}
-                <DialogFooter>
-                  <Button onClick={handleSetup} disabled={busy}>Definir palavra-chave</Button>
-                </DialogFooter>
-              </div>
-            )}
-
-            {phase === "unlock" && (
-              <div className="mx-auto w-full max-w-md space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="vault-key">Palavra-chave</Label>
-                  <PasswordInput
-                    id="vault-key"
-                    autoFocus
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") handleUnlock(); }}
-                  />
-                </div>
-                {error && <p className="text-sm text-destructive">{error}</p>}
-                <DialogFooter>
-                  <Button onClick={handleUnlock} disabled={busy || !input}>Abrir cofre</Button>
-                </DialogFooter>
-              </div>
-            )}
-
-            {phase === "unlocked" && (
-              <div className="grid gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start">
-                <div className="space-y-3 rounded-lg border p-3">
-                  <div className="space-y-2">
-                    <Label htmlFor="vault-item-title">Título</Label>
-                    <Input id="vault-item-title" value={title} onChange={(e) => setTitle(e.target.value)} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="vault-item-login">Login</Label>
-                    <Input id="vault-item-login" value={login} onChange={(e) => setLogin(e.target.value)} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="vault-item-senha">Senha</Label>
-                    <PasswordInput id="vault-item-senha" value={senha} onChange={(e) => setSenha(e.target.value)} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="vault-item-caminho">Caminho</Label>
-                    <Input id="vault-item-caminho" value={caminho} onChange={(e) => setCaminho(e.target.value)} />
-                  </div>
-                  <div className="flex justify-end">
-                    <Button size="sm" onClick={handleAdd} disabled={!title.trim()}>Guardar no cofre</Button>
-                  </div>
-                </div>
-
-                <div className="min-w-0">
-                  {items.length === 0 ? (
-                    <p className="text-center text-sm text-muted-foreground py-6">O cofre está vazio.</p>
-                  ) : (
-                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                      {items.map((it) => {
-                        const show = !!revealed[it.id];
-                        const cred = decodeCredential(it.content);
-                        return (
-                          <div key={it.id} className="min-w-0 rounded-lg border border-red-800 bg-red-900 text-white p-3 space-y-2">
-                            {it.title && <h3 className="font-semibold text-sm break-words">{it.title}</h3>}
-                            {cred ? (
-                              <div className="space-y-1 text-sm text-red-100">
-                                <CredentialRow label="Login" value={cred.login} show={show} />
-                                <CredentialRow label="Senha" value={cred.senha} show={show} />
-                                <CredentialRow label="Caminho" value={cred.caminho} show={show} />
-                              </div>
-                            ) : (
-                              <div className="text-sm text-red-100 whitespace-pre-wrap break-words">
-                                {show ? it.content : "••••••••••••"}
-                              </div>
-                            )}
-                            <div className="flex gap-2">
-                              <Button size="sm" variant="outline" onClick={() => setRevealed((r) => ({ ...r, [it.id]: !show }))}>
-                                {show ? <EyeOff className="h-3 w-3 mr-1" /> : <Eye className="h-3 w-3 mr-1" />}
-                                {show ? "Ocultar" : "Revelar"}
-                              </Button>
-                              {show && !cred && (
-                                <Button size="sm" variant="outline" onClick={() => { navigator.clipboard.writeText(it.content); toast.success("Copiado"); }}>
-                                  <Copy className="h-3 w-3 mr-1" /> Copiar
-                                </Button>
+                {visibleItems.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">{q ? "Nenhum resultado." : "O cofre está vazio."}</p>
+                ) : (
+                  <div style={{ columnWidth: 240, columnGap: 16 }}>
+                    {visibleItems.map((it) => {
+                      const show = !!revealed[it.id];
+                      const cred = decodeCredential(it.content);
+                      const rich = decodeNote(it.content);
+                      return (
+                        <KeepCard
+                          key={it.id}
+                          title={it.title}
+                          bg={noteColorBg(rich?.cor)}
+                          fresh={freshIds.has(it.id)}
+                          onDelete={() => handleDelete(it.id)}
+                          actions={
+                            <button
+                              type="button"
+                              onClick={() => setRevealed((r) => ({ ...r, [it.id]: !show }))}
+                              aria-label={show ? "Ocultar" : "Revelar"}
+                              className="rounded-full p-2 text-muted-foreground hover:bg-muted"
+                            >
+                              {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </button>
+                          }
+                        >
+                          {cred ? (
+                            <>
+                              <KeepLine label="Login" value={cred.login} />
+                              <KeepLine label="Senha" value={cred.senha} masked={!show} />
+                              <KeepLine label="Caminho" value={cred.caminho} />
+                            </>
+                          ) : rich ? (
+                            <>
+                              {rich.html && (show ? (
+                                <div
+                                  className="break-words text-sm [&_h1]:text-xl [&_h1]:font-bold [&_h2]:text-lg [&_h2]:font-semibold"
+                                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(rich.html) }}
+                                />
+                              ) : (
+                                <div className="text-sm">••••••••••••</div>
+                              ))}
+                              {show && rich.imagens && rich.imagens.length > 0 && (
+                                <div className="space-y-2 pt-1">
+                                  {rich.imagens.map((src, i) => <img key={i} src={src} alt="" className="w-full rounded" />)}
+                                </div>
                               )}
-                              <Button size="sm" variant="ghost" className="text-destructive ml-auto" onClick={() => handleDelete(it.id)}>
-                                <Trash2 className="h-3 w-3" />
-                              </Button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                              {(rich.marcador || rich.lembrete) && (
+                                <div className="flex flex-wrap gap-1 pt-2 text-xs">
+                                  {rich.marcador && <span className="rounded-full bg-black/25 px-2 py-0.5">{rich.marcador}</span>}
+                                  {rich.lembrete && (
+                                    <span className="rounded-full bg-black/25 px-2 py-0.5">
+                                      ⏰ {new Date(rich.lembrete).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <div className="whitespace-pre-wrap break-words text-sm">{show ? it.content : "••••••••••••"}</div>
+                          )}
+                        </KeepCard>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {isOwner && (
-                  <div className="border-t pt-4 lg:col-span-2">
+                  <div className="border-t border-border pt-4">
                     {!changing ? (
                       <div className="flex justify-end">
                         <Button size="sm" variant="outline" onClick={() => { setChanging(true); setError(null); }}>
@@ -521,7 +650,7 @@ export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; 
                         </Button>
                       </div>
                     ) : (
-                      <div className="mx-auto w-full max-w-md space-y-3 rounded-lg border p-3">
+                      <div className="mx-auto w-full max-w-md space-y-3 rounded-lg border border-border p-3">
                         <div className="space-y-2">
                           <Label htmlFor="vault-new-key-change">Nova palavra-chave</Label>
                           <PasswordInput id="vault-new-key-change" value={newKey} onChange={(e) => setNewKey(e.target.value)} />
@@ -542,13 +671,64 @@ export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; 
                   </div>
                 )}
               </div>
+            ) : (
+              <VaultTutorials query={query} />
             )}
-          </TabsContent>
+          </KeepShell>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
-          <TabsContent value="tutoriais" className="mt-3 min-h-0 flex-1 overflow-y-auto pr-1">
-            <VaultTutorials />
-          </TabsContent>
-        </Tabs>
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-red-600">
+            <Lock className="h-5 w-5" /> Cofre do Hipocampo
+          </DialogTitle>
+        </DialogHeader>
+
+        {phase === "loading" && <p className="text-sm text-muted-foreground">Carregando...</p>}
+
+        {phase === "setup" && (
+          <div className="mx-auto w-full max-w-md space-y-4">
+            <p className="text-sm text-muted-foreground">
+              O cofre ainda não tem palavra-chave. Defina uma agora: ela fica guardada no banco (como hash) e será pedida sempre que o cofre for aberto.
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="vault-new-key">Palavra-chave</Label>
+              <PasswordInput id="vault-new-key" value={input} onChange={(e) => setInput(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="vault-confirm-key">Confirmar palavra-chave</Label>
+              <PasswordInput id="vault-confirm-key" value={confirmInput} onChange={(e) => setConfirmInput(e.target.value)} />
+            </div>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            <DialogFooter>
+              <Button onClick={handleSetup} disabled={busy}>Definir palavra-chave</Button>
+            </DialogFooter>
+          </div>
+        )}
+
+        {phase === "unlock" && (
+          <div className="mx-auto w-full max-w-md space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="vault-key">Palavra-chave</Label>
+              <PasswordInput
+                id="vault-key"
+                autoFocus
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") handleUnlock(); }}
+              />
+            </div>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            <DialogFooter>
+              <Button onClick={handleUnlock} disabled={busy || !input}>Abrir cofre</Button>
+            </DialogFooter>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
