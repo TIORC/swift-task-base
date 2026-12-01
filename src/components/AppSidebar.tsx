@@ -1,4 +1,4 @@
-import { LayoutDashboard, Columns3, ListTodo, LogOut, Zap, Trophy, Target, GitBranch, Gauge, ShieldCheck, BarChart3, Headset, Bot, Loader2, ArrowLeftRight, Brain, Package, Repeat } from "lucide-react";
+import { LayoutDashboard, Columns3, ListTodo, LogOut, Zap, Trophy, Target, GitBranch, Gauge, ShieldCheck, BarChart3, Headset, Bot, Loader2, ArrowLeftRight, Brain, Package, Repeat, DatabaseBackup } from "lucide-react";
 import { Fragment } from "react";
 import { useTheme } from "next-themes";
 import { NavLink } from "@/components/NavLink";
@@ -8,6 +8,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useUserRole } from "@/hooks/useUserRole";
 import { useMyMenuAccess } from "@/hooks/usePermissions";
 import { canAccessMenuRoute } from "@/lib/menu-access";
+import { isBackupOwner } from "@/lib/system-backup";
+import { cn } from "@/lib/utils";
 import {
   Sidebar,
   SidebarContent,
@@ -48,6 +50,8 @@ const allNavItems = [
   { title: "Automações/Sistemas", url: "/reports/automacoes", icon: Bot, profiles: ["admin", "gestor", "lider", "membro"] as RoleProfile[] },
   { title: "Ranking", url: "/ranking", icon: Trophy, section: "Gamificação", profiles: ["admin", "gestor", "lider"] as RoleProfile[] },
   { title: "Administração", url: "/admin", icon: ShieldCheck, section: "Administração", profiles: ["admin"] as RoleProfile[] },
+  // Visível apenas para o responsável pelo sistema (timaracas@orcoma.com.br).
+  { title: "Backup", url: "/backup", icon: DatabaseBackup, profiles: ["admin"] as RoleProfile[], ownerOnly: true, danger: true },
 ];
 
 const groupLabels: Record<string, string> = {
@@ -80,6 +84,7 @@ export function AppSidebar() {
   const visibleItems = roleLoading || menuLoading
     ? []
     : allNavItems.filter((item) =>
+        (!item.ownerOnly || isBackupOwner(user?.email)) &&
         canAccessMenuRoute({
           route: item.url,
           profile,
@@ -104,7 +109,7 @@ export function AppSidebar() {
 
       <Separator className="bg-sidebar-border" />
 
-      <SidebarContent className="px-2">
+      <SidebarContent className="px-2 sidebar-blue-scrollbar">
         <SidebarGroup>
           <SidebarGroupLabel className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold px-3 mb-1">
             {groupLabel}
@@ -135,10 +140,17 @@ export function AppSidebar() {
                           to={item.url === "/almoxarifado" ? "/almoxarifado?tela=cheia" : item.url}
                           end={item.url === "/" || item.url === "/reports"}
                           {...(item.url === "/almoxarifado" ? { target: "_blank", rel: "noreferrer" } : {})}
-                          className="rounded-lg transition-all duration-150 hover:bg-sidebar-accent"
-                          activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                          className={cn(
+                            "rounded-lg transition-all duration-150 hover:bg-sidebar-accent",
+                            item.danger && "font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10",
+                          )}
+                          activeClassName={cn(
+                            item.danger
+                              ? "bg-red-500/10 text-red-600 dark:text-red-400 font-semibold"
+                              : "bg-sidebar-accent text-sidebar-accent-foreground font-medium",
+                          )}
                         >
-                          <item.icon className="h-4 w-4" />
+                          <item.icon className={cn("h-4 w-4", item.danger && "text-red-600 dark:text-red-400")} />
                           {!collapsed && <span className="text-sm">{item.title}</span>}
                         </NavLink>
                       </SidebarMenuButton>

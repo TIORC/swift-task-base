@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { UserPermissionsDialog } from "@/components/UserPermissionsDialog";
 import { UserSectorsDialog } from "@/components/UserSectorsDialog";
+import { UserDetailDialog, type DetailUser } from "@/components/admin/UserDetailDialog";
 import { useAllUserSectors } from "@/hooks/useUserSectors";
 import { useAutomationRequesters } from "@/hooks/useAutomationRequesters";
 
@@ -141,6 +142,9 @@ const AdminPanel = () => {
   const [permsOpen, setPermsOpen] = useState(false);
   const [permsUserId, setPermsUserId] = useState("");
   const [permsUserEmail, setPermsUserEmail] = useState("");
+
+  // Detail / transfer dialog
+  const [detailUser, setDetailUser] = useState<DetailUser | null>(null);
 
   // Sectors dialog
   const [sectorsOpen, setSectorsOpen] = useState(false);
@@ -372,9 +376,14 @@ const AdminPanel = () => {
                     </Avatar>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <p className="text-sm font-medium text-foreground truncate">
+                        <button
+                          type="button"
+                          onClick={() => setDetailUser({ id: u.id, email: u.email, full_name: u.full_name, roles: u.roles })}
+                          className="text-sm font-medium text-foreground truncate text-left hover:text-primary hover:underline underline-offset-2"
+                          title="Ver detalhes e transferir tarefas"
+                        >
                           {u.full_name || u.email}
-                        </p>
+                        </button>
                         {isSelf && <Badge variant="outline" className="text-[9px]">Você</Badge>}
                       </div>
                       <p className="text-xs text-muted-foreground truncate">{u.email}</p>
@@ -476,6 +485,17 @@ const AdminPanel = () => {
       </Card>
 
       {/* CREATE USER DIALOG */}
+      <UserDetailDialog
+        open={detailUser !== null}
+        onOpenChange={(o) => { if (!o) setDetailUser(null); }}
+        user={detailUser}
+        roleLabels={Object.fromEntries(ALL_ROLES.map((r) => [r.value, r.label]))}
+        sectorLabels={detailUser ? (sectorInfo?.map[detailUser.id] ?? []) : []}
+        allSectors={detailUser ? !!sectorInfo?.globalSet.has(detailUser.id) : false}
+        targets={users.map((u) => ({ id: u.id, label: u.full_name || u.email }))}
+        onTransferred={() => {}}
+      />
+
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>

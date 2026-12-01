@@ -36,6 +36,7 @@ import ReportsSupport from "./pages/ReportsSupport";
 import ReportsAutomations from "./pages/ReportsAutomations";
 import SupportTickets from "./pages/SupportTickets";
 import AutomacoesPage from "./pages/AutomacoesPage";
+import SystemBackupPage from "./pages/SystemBackup";
 import PublicAutomationRequestPage from "./pages/PublicAutomationRequestPage";
 import TrackMyAutomationRequestsPage from "./pages/TrackMyAutomationRequestsPage";
 import Hipocampo from "./pages/Hipocampo";
@@ -205,6 +206,7 @@ const AppRoutes = () => (
     <Route path="/manager" element={<ProtectedTI><RoleGate route="/manager"><ManagerDashboard /></RoleGate></ProtectedTI>} />
     <Route path="/admin" element={<ProtectedTI><RoleGate route="/admin"><AdminPanel /></RoleGate></ProtectedTI>} />
     <Route path="/admin/recorrentes" element={<ProtectedTI><RoleGate route="/admin"><RecurringTasksAdmin /></RoleGate></ProtectedTI>} />
+    <Route path="/backup" element={<ProtectedTI><RoleGate route="/admin"><SystemBackupPage /></RoleGate></ProtectedTI>} />
     <Route path="/reports" element={<ProtectedTI><RoleGate route="/reports"><Reports /></RoleGate></ProtectedTI>} />
     <Route path="/reports/chamados" element={<ProtectedTI><RoleGate route="/reports/chamados"><ReportsSupport /></RoleGate></ProtectedTI>} />
     <Route path="/reports/automacoes" element={<ProtectedTI><RoleGate route="/reports/automacoes"><ReportsAutomations /></RoleGate></ProtectedTI>} />
