@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -11,10 +12,12 @@ interface Props {
   noun?: string;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
+  /** Estilo opcional do menu de tamanho de página (ex.: tema verde do Social). */
+  menuStyle?: CSSProperties;
 }
 
 export function TablePagination({
-  page, pageSize, total, noun = "registros", onPageChange, onPageSizeChange,
+  page, pageSize, total, noun = "registros", onPageChange, onPageSizeChange, menuStyle,
 }: Props) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const first = total === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -29,7 +32,7 @@ export function TablePagination({
       <div className="flex flex-wrap items-center gap-2">
         <Select value={String(pageSize)} onValueChange={(v) => onPageSizeChange(Number(v))}>
           <SelectTrigger className="w-[110px]"><SelectValue /></SelectTrigger>
-          <SelectContent>
+          <SelectContent style={menuStyle}>
             {PAGE_SIZE_OPTIONS.map((n) => <SelectItem key={n} value={String(n)}>{n} por página</SelectItem>)}
           </SelectContent>
         </Select>

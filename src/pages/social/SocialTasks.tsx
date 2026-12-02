@@ -16,7 +16,10 @@ import { Plus, ListTodo, Trash2, Target, CheckSquare, CalendarDays, User, X, Bri
 import { isOverdue } from "@/lib/dates";
 import { SocialTaskChecklist } from "@/components/social/SocialTaskChecklist";
 import { SocialTaskDetailDialog } from "@/components/social/SocialTaskDetailDialog";
-import { useSmTasks, useSmClients, useSocialMutations } from "@/hooks/useSocial";
+import { useSmClients, useSocialMutations } from "@/hooks/useSocial";
+import { useSmTasksPage, useSmTaskStatusCounts, useSmTaskById } from "@/hooks/useSmTasksPage";
+import { useQueryClient } from "@tanstack/react-query";
+import { TablePagination } from "@/components/almoxarifado/TablePagination";
 import { useSocialAssignableProfiles } from "@/hooks/useTasks";
 import { useAuth } from "@/hooks/useAuth";
 import { SM_PRIORITY_LABEL } from "@/types/social";
@@ -73,10 +76,11 @@ type Template = { id: string; name: string; title: string; description: string |
 type TemplateItem = { id: string; template_id: string; title: string; sort_order: number };
 
 export default function SocialTasks() {
-  const { data, loading, refresh } = useSmTasks();
   const { data: clients } = useSmClients();
   const { data: assignableProfiles } = useSocialAssignableProfiles();
   const { user } = useAuth();
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: ["sm_tasks"] });
   const m = useSocialMutations();
   const [open, setOpen] = useState(false);
   const [checklistTaskId, setChecklistTaskId] = useState<string | null>(null);
@@ -137,48 +141,32 @@ export default function SocialTasks() {
 
 
 
-  const assigneeFiltered = useMemo(() => {
-    if (!data) return [];
-    // Recurring templates are configuration records, not operational tasks.
-    // Showing them here makes a completed occurrence look like it returned.
-    // Protege contra registros repetidos vindos do backend/atualizações simultâneas
-    const seen = new Set<string>();
-    let list = data.filter(t => {
-      if ((t as any).is_recurring_template) return false;
-      if (seen.has(t.id)) return false;
-      seen.add(t.id);
-      return true;
-    });
-    if (effectiveAssigneeFilter === "mine") list = list.filter(t => t.assigned_to === user?.id);
-    else if (effectiveAssigneeFilter !== "all") list = list.filter(t => t.assigned_to === effectiveAssigneeFilter);
-    if (natureFilter !== "all") list = list.filter(t => ((t as any).nature ?? "avulsa") === natureFilter);
-    if (clientFilter !== "all") {
-      if (clientFilter === "none") list = list.filter(t => !t.client_id);
-      else list = list.filter(t => t.client_id === clientFilter);
-    }
-    return list;
-  }, [data, effectiveAssigneeFilter, user?.id, clientFilter, natureFilter]);
+  // Paginação e filtros no servidor: só a página visível é baixada.
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const assignedTo = effectiveAssigneeFilter === "mine" ? (user?.id ?? "") : effectiveAssigneeFilter;
+  const statuses = STATUS_CHIPS.find(c => c.key === statusChip)?.statuses ?? [];
+  const baseFilters = { assignedTo, clientId: clientFilter, nature: natureFilter };
+  const { data: pageData, isLoading: loading } = useSmTasksPage(
+    { ...baseFilters, statuses, priority: priorityFilter, dateFrom, dateTo },
+    page, pageSize, !!user,
+  );
+  const { data: chipCountsData } = useSmTaskStatusCounts(baseFilters, !!user);
+  const advancedFiltered = pageData?.tasks ?? [];
+  const total = pageData?.total ?? 0;
+  const chipCounts = chipCountsData ?? {};
 
-  const advancedFiltered = useMemo(() => {
-    let result = assigneeFiltered;
-    const chip = STATUS_CHIPS.find(c => c.key === statusChip);
-    if (chip && chip.statuses.length > 0) result = result.filter(t => chip.statuses.includes(t.status));
-    if (priorityFilter !== "all") result = result.filter(t => t.priority === priorityFilter);
-    if (dateFrom) result = result.filter(t => new Date(t.created_at) >= dateFrom);
-    if (dateTo) {
-      const end = new Date(dateTo); end.setHours(23,59,59,999);
-      result = result.filter(t => new Date(t.created_at) <= end);
-    }
-    return result;
-  }, [assigneeFiltered, statusChip, priorityFilter, dateFrom, dateTo]);
+  // Qualquer mudança de filtro volta para a primeira página.
+  useEffect(() => { setPage(1); }, [assignedTo, clientFilter, natureFilter, statusChip, priorityFilter, dateFrom, dateTo, pageSize]);
 
-  const chipCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    STATUS_CHIPS.forEach(c => {
-      counts[c.key] = c.statuses.length === 0 ? assigneeFiltered.length : assigneeFiltered.filter(t => c.statuses.includes(t.status)).length;
-    });
-    return counts;
-  }, [assigneeFiltered]);
+  // Se a página ficou vazia (ex.: última tarefa excluída), recua uma página.
+  useEffect(() => {
+    if (pageData && pageData.tasks.length === 0 && page > 1) setPage(p => Math.max(1, p - 1));
+  }, [pageData, page]);
+
+  const detailFromPage = detailTaskId ? (advancedFiltered.find(t => t.id === detailTaskId) ?? null) : null;
+  const { data: detailFetched } = useSmTaskById(detailTaskId && !detailFromPage ? detailTaskId : null);
+  const detailTask = detailFromPage ?? detailFetched ?? null;
 
   const applyTemplate = (tplId: string) => {
     const tpl = templates.find(t => t.id === tplId);
@@ -450,6 +438,15 @@ export default function SocialTasks() {
               </div>
             );
           })}
+          <TablePagination
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            noun="tarefas"
+            menuStyle={SM_GREEN_DIALOG_STYLE}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
         </div>
       )}
 
@@ -594,7 +591,7 @@ export default function SocialTasks() {
       </Dialog>
 
       <SocialTaskDetailDialog
-        task={detailTaskId ? (data?.find(t => t.id === detailTaskId) ?? null) : null}
+        task={detailTask}
         onOpenChange={(o) => {
           if (!o) {
             setDetailTaskId(null);
