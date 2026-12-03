@@ -126,7 +126,7 @@ export function AppSidebar() {
                   // Título de seção (ex.: "Relatórios") aparece antes do primeiro item dela; some ao recolher o menu.
                   const novaSecao = !!item.section && item.section !== visibleItems[index - 1]?.section;
                   return (
-                    <Fragment key={item.title}>
+                    <Fragment key={item.url}>
                     {novaSecao && !collapsed && (
                       <SidebarMenuItem>
                         <p className="px-3 pb-1 pt-3 text-[10px] uppercase tracking-widest text-muted-foreground font-semibold">
