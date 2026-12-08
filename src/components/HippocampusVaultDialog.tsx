@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { Lock, Eye, EyeOff, Copy, Trash2, Lightbulb, BookOpen, Search, Pin, Baseline, Palette, BellPlus, UserPlus, Image as ImageIcon, MoreVertical, Undo2, Redo2 } from "lucide-react";
+import { Lock, Eye, EyeOff, Copy, Trash2, Lightbulb, BookOpen, Search, Pin, Baseline, Palette, BellPlus, UserPlus, Image as ImageIcon, MoreVertical, Undo2, Redo2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { VaultNoteComposer } from "@/components/vault/VaultNoteComposer";
@@ -38,6 +39,19 @@ interface VaultCredential {
   login: string;
   senha: string;
   caminho: string;
+}
+
+// Rascunho do item que está sendo editado. "kind" define qual formulário aparece.
+interface VaultEditDraft {
+  id: string;
+  kind: "credential" | "rich" | "text";
+  title: string;
+  login: string;
+  senha: string;
+  caminho: string;
+  text: string;
+  html: string;
+  base: VaultNote | null;
 }
 
 // Login, senha e caminho são guardados como JSON dentro do campo de conteúdo.
@@ -219,11 +233,12 @@ function KeepField({ value, onChange, placeholder, type = "text" }: {
 }
 
 // Cartão de nota: borda cinza, sombra ao passar o mouse e ações que só aparecem no hover.
-function KeepCard({ title, onDelete, actions, bg, fresh, children }: {
+function KeepCard({ title, onDelete, onTitleClick, actions, bg, fresh, children }: {
   fresh?: boolean;
   title?: string | null;
   bg?: string | null;
   onDelete: () => void;
+  onTitleClick?: () => void;
   actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -235,7 +250,17 @@ function KeepCard({ title, onDelete, actions, bg, fresh, children }: {
       transition={{ type: "spring", stiffness: 220, damping: 22 }}
       style={bg ? { backgroundColor: bg, transformOrigin: "top center" } : { transformOrigin: "top center" }}
       className={`group mb-4 break-inside-avoid rounded-lg border px-4 pt-4 transition-shadow ${bg ? "border-transparent text-white" : "border-border bg-card text-card-foreground"} hover:shadow-[0_1px_2px_0_rgba(60,64,67,.3),0_1px_3px_1px_rgba(60,64,67,.15)]`}>
-      {title && <h3 className="mb-3 break-words text-base font-medium">{title}</h3>}
+      {title && (
+        onTitleClick ? (
+          <h3 className="mb-3 break-words text-base font-medium">
+            <button type="button" onClick={onTitleClick} className="text-left hover:underline" title="Editar">
+              {title}
+            </button>
+          </h3>
+        ) : (
+          <h3 className="mb-3 break-words text-base font-medium">{title}</h3>
+        )
+      )}
       <div className="space-y-1">{children}</div>
       <div className="mt-2 flex items-center gap-1 pb-2 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
         {actions}
@@ -370,6 +395,93 @@ function PasswordInput({ id, value, onChange, onKeyDown, autoFocus }: {
 
 type Phase = "loading" | "setup" | "unlock" | "unlocked";
 
+// Diálogo de edição. Mostra o formulário certo para cada tipo de item.
+// Recebe a chave pelo "key" do pai, então os campos começam com os valores do item.
+function VaultEditDialog({ draft, busy, onClose, onSave }: {
+  draft: VaultEditDraft | null;
+  busy: boolean;
+  onClose: () => void;
+  onSave: (title: string, content: string) => void | Promise<void>;
+}) {
+  const [title, setTitle] = useState(draft?.title ?? "");
+  const [login, setLogin] = useState(draft?.login ?? "");
+  const [senha, setSenha] = useState(draft?.senha ?? "");
+  const [caminho, setCaminho] = useState(draft?.caminho ?? "");
+  const [text, setText] = useState(draft?.text ?? "");
+  const editorRef = useRef<HTMLDivElement>(null);
+
+  const handleSave = () => {
+    if (!draft) return;
+    if (draft.kind === "credential") {
+      void onSave(title, encodeCredential({ login, senha, caminho }));
+    } else if (draft.kind === "rich") {
+      const { tipo: _tipo, ...rest } = draft.base ?? { tipo: "nota" as const, html: "" };
+      void onSave(title, encodeNote({ ...rest, html: sanitizeHtml(editorRef.current?.innerHTML ?? "") }));
+    } else {
+      void onSave(title, text);
+    }
+  };
+
+  return (
+    <Dialog open={!!draft} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Editar item do cofre</DialogTitle>
+        </DialogHeader>
+        {draft && (
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="vault-edit-title">Título</Label>
+              <Input id="vault-edit-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+            </div>
+
+            {draft.kind === "credential" && (
+              <>
+                <div className="space-y-1">
+                  <Label htmlFor="vault-edit-login">Login</Label>
+                  <Input id="vault-edit-login" value={login} onChange={(e) => setLogin(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="vault-edit-senha">Senha</Label>
+                  <PasswordInput id="vault-edit-senha" value={senha} onChange={(e) => setSenha(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="vault-edit-caminho">Caminho</Label>
+                  <Input id="vault-edit-caminho" value={caminho} onChange={(e) => setCaminho(e.target.value)} />
+                </div>
+              </>
+            )}
+
+            {draft.kind === "rich" && (
+              <div className="space-y-1">
+                <Label>Conteúdo</Label>
+                <div
+                  ref={editorRef}
+                  contentEditable
+                  suppressContentEditableWarning
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(draft.html) }}
+                  className="min-h-[8rem] rounded-md border border-input bg-background p-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                />
+              </div>
+            )}
+
+            {draft.kind === "text" && (
+              <div className="space-y-1">
+                <Label htmlFor="vault-edit-text">Conteúdo</Label>
+                <Textarea id="vault-edit-text" rows={6} value={text} onChange={(e) => setText(e.target.value)} />
+              </div>
+            )}
+          </div>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancelar</Button>
+          <Button onClick={handleSave} disabled={busy}>Salvar</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [tab, setTab] = useState("cofre");
@@ -382,6 +494,7 @@ export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; 
   const [items, setItems] = useState<VaultItem[]>([]);
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  const [editDraft, setEditDraft] = useState<VaultEditDraft | null>(null);
   const [title, setTitle] = useState("");
   const [changing, setChanging] = useState(false);
   const [newKey, setNewKey] = useState("");
@@ -533,6 +646,43 @@ export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; 
     }
   };
 
+  const openEdit = (it: VaultItem) => {
+    const cred = decodeCredential(it.content);
+    const rich = decodeNote(it.content);
+    setEditDraft({
+      id: it.id,
+      kind: cred ? "credential" : rich ? "rich" : "text",
+      title: it.title ?? "",
+      login: cred?.login ?? "",
+      senha: cred?.senha ?? "",
+      caminho: cred?.caminho ?? "",
+      text: cred || rich ? "" : it.content,
+      html: rich?.html ?? "",
+      base: rich,
+    });
+  };
+
+  const handleSaveEdit = async (title: string, content: string) => {
+    if (!editDraft) return;
+    setBusy(true);
+    try {
+      const { error } = await db.rpc("hippocampus_vault_update", {
+        p_keyword: keyword,
+        p_id: editDraft.id,
+        p_title: title,
+        p_content: content,
+      });
+      if (error) throw error;
+      await loadItems(keyword);
+      setEditDraft(null);
+      toast.success("Item atualizado");
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleChangeKeyword = async () => {
     setError(null);
     if (newKey.trim().length < 4) return setError("Use pelo menos 4 caracteres.");
@@ -585,10 +735,11 @@ export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; 
                       return (
                         <KeepCard
                           key={it.id}
-                          title={it.title}
+                          title={it.title || "Sem título"}
                           bg={noteColorBg(rich?.cor)}
                           fresh={freshIds.has(it.id)}
                           onDelete={() => handleDelete(it.id)}
+                          onTitleClick={() => openEdit(it)}
                           actions={
                             <button
                               type="button"
@@ -676,6 +827,13 @@ export function HippocampusVaultDialog({ open, onOpenChange }: { open: boolean; 
             )}
           </KeepShell>
         </DialogContent>
+        <VaultEditDialog
+          key={editDraft?.id ?? "closed"}
+          draft={editDraft}
+          busy={busy}
+          onClose={() => setEditDraft(null)}
+          onSave={handleSaveEdit}
+        />
       </Dialog>
     );
   }
