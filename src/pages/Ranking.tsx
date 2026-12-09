@@ -17,6 +17,7 @@ const AVATAR_IMAGES: Record<string, { src: string; alt: string }> = {
   "Angel Kauan": { src: "/lince.png", alt: "Lince" },
   "Gabriel Anacleto": { src: "/corvo.png", alt: "Corvo" },
   "Sofia Nardes": { src: "/calopsita.png", alt: "Calopsita" },
+  "Jadson Amaral": { src: "/fantasma.png", alt: "Fantasma" },
 };
 
 const Ranking = () => {

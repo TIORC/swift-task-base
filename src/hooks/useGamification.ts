@@ -49,6 +49,7 @@ export const TI_TEAM: Record<string, { seedXp: number; note?: string }> = {
   "242acd59-00fb-478f-8d78-b25219798aa6": { seedXp: 1750, note: "2 anos TI" },
   "5bbd3dc1-985c-4ffd-a0c0-b4223faff98e": { seedXp: 0 },
   "2f71bd5e-c557-486e-aff8-0606cba4ebbb": { seedXp: 0 },
+  "e74f0e91-1e77-40f8-945a-0e61cd889440": { seedXp: 0 },
 };
 export const TI_TEAM_IDS = Object.keys(TI_TEAM);
 
@@ -60,6 +61,7 @@ const GAMIFICATION_EXCLUDED_NAMES = ["sofia nardes"];
 export const TI_START_DATES: Record<string, string> = {
   "gabriel anacleto": "2026-05-25",
   "welder silva santos": "2021-03-01",
+  "jadson amaral": "2026-12-09",
 };
 
 /** Tempo decorrido desde uma data "YYYY-MM-DD", ex.: "6 meses e 6 dias TI". */
