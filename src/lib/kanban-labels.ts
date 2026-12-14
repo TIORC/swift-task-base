@@ -7,6 +7,7 @@ const PERSON_LABELS: Record<string, { bg: string; text: string }> = {
   angel: { bg: "#ffab4a", text: "#000000" },
   sofia: { bg: "#ff8ed4", text: "#000000" },
   icaro: { bg: "#ef4444", text: "#ffffff" },
+  jadson: { bg: "#7b4a2a", text: "#ffffff" },
 };
 const DEFAULT_LABEL = { bg: "#6b7280", text: "#ffffff" };
 
