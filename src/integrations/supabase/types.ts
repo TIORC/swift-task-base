@@ -4362,6 +4362,7 @@ export type Database = {
       }
       user_client_ids: { Args: { _user_id: string }; Returns: string[] }
       user_sector_codes: { Args: { _user_id: string }; Returns: string[] }
+      arquivar_ativos: { Args: Record<PropertyKey, never>; Returns: Json }
       zerar_estoque: { Args: Record<PropertyKey, never>; Returns: number }
     }
     Enums: {

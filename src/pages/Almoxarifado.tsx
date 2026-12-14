@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { PageHeader } from "@/components/PageHeader";
-import { Package, Plus, AlertTriangle, Boxes, DollarSign, Wrench, Trash2, Search, ShoppingCart, Send, Settings, Download, History, ChevronDown, Grid3x3 } from "lucide-react";
+import { Package, Plus, AlertTriangle, Boxes, DollarSign, Wrench, Trash2, Search, ShoppingCart, Send, Settings, Download, History, ChevronDown, Grid3x3, Archive } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,11 +25,12 @@ import {
   useInventoryDepartments, useSaveDepartment,
   useInventoryCollaborators, useInventorySettings, useUpdateInventorySettings, useRecoverDamaged,
   useDeactivateItem, useDeleteMovement, useDeleteMovements, useDeleteAsset, useDeleteRequest,
-  useCanZerarEstoque, useZerarEstoque,
+  useCanZerarEstoque, useZerarEstoque, useArquivarAtivos,
   useUpdateCategory, useDeleteCategory, useUpdateLocation, useDeleteLocation, useDeleteDepartment,
   useSaveEntryBatch, useSaveExitBatch, useUpdateItem, useUpdateAsset, useUpdateMovement,
 } from "@/hooks/useInventory";
 import { ItemFormDialog } from "@/components/almoxarifado/ItemFormDialog";
+import { buildAlmoxarifadoSheets, downloadAlmoxarifadoExcel, downloadAlmoxarifadoPdf } from "@/lib/almoxarifado-export";
 import { ColumnFilter } from "@/components/almoxarifado/ColumnFilter";
 import { type OldAsset } from "@/data/ativos-antigos";
 import { ContainerPanel } from "@/components/almoxarifado/ContainerPanel";
@@ -234,6 +235,12 @@ export default function Almoxarifado() {
   const { data: categories = [] } = useInventoryCategories();
   const { data: locations = [] } = useInventoryLocations();
   const { data: collaborators = [] } = useInventoryCollaborators();
+  const { data: requestsAll = [] } = useInventoryRequests();
+  const { data: departmentsAll = [] } = useInventoryDepartments();
+  const exportSheets = () => buildAlmoxarifadoSheets({
+    items, assets, movements, requests: requestsAll, categories, locations,
+    departments: departmentsAll, collaborators,
+  });
   const { data: settings } = useInventorySettings();
   const recover = useRecoverDamaged();
   const deactivate = useDeactivateItem();
@@ -284,6 +291,7 @@ export default function Almoxarifado() {
   // Os ativos antigos foram para o Container: a lista de saídas começa vazia.
   const [oldData, setOldData] = useState<OldAsset[]>([]);
   const canZerar = useCanZerarEstoque();
+  const arquivarAtivos = useArquivarAtivos();
   const [lastCreatedItem, setLastCreatedItem] = useState<string | null>(null);
   const [exitDlg, setExitDlg] = useState<{ open: boolean; item?: InventoryItem | null }>({ open: false });
   const [statusDlg, setStatusDlg] = useState<{ open: boolean; item?: InventoryItem | null; mode: "damage" | "discard" }>({ open: false, mode: "damage" });
@@ -622,6 +630,15 @@ export default function Almoxarifado() {
         description="Entrada, saída e controle de equipamentos, peças e materiais"
         icon={<Package className="h-6 w-6" />}
       />
+      </div>
+
+      <div className="flex flex-wrap justify-end gap-2 px-1">
+        <Button size="sm" variant="outline" onClick={() => downloadAlmoxarifadoExcel(exportSheets())}>
+          <Download className="mr-2 h-4 w-4" /> Exportar Excel
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => downloadAlmoxarifadoPdf(exportSheets())}>
+          <Download className="mr-2 h-4 w-4" /> Exportar PDF
+        </Button>
       </div>
 
       <div className="flex justify-center max-md:hidden">
@@ -1733,6 +1750,8 @@ function AtivosPanel({ assets, items, locations, categories, collaborators, move
 }) {
   const [excel, setExcel] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const canZerar = useCanZerarEstoque();
+  const arquivarAtivos = useArquivarAtivos();
   const [page, setPage] = useState(1);
   const [colFilters, setColFilters] = useState<Record<AtivoCol, string[]>>(EMPTY_ATIVO_FILTERS);
   const updateAsset = useUpdateAsset();
@@ -1794,16 +1813,42 @@ function AtivosPanel({ assets, items, locations, categories, collaborators, move
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">{rows.length} ativo(s)</p>
-        {canWrite && (
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => setBulkOpen((v) => !v)}>
-              <Package className="mr-2 h-4 w-4" /> {bulkOpen ? "Fechar colagem" : "Colar em massa"}
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setExcel(true)}>
-              <Grid3x3 className="mr-2 h-4 w-4" /> Modo Excel
-            </Button>
-          </div>
-        )}
+        <div className="flex gap-2">
+          {canWrite && (
+            <>
+              <Button size="sm" variant="outline" onClick={() => setBulkOpen((v) => !v)}>
+                <Package className="mr-2 h-4 w-4" /> {bulkOpen ? "Fechar colagem" : "Colar em massa"}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setExcel(true)}>
+                <Grid3x3 className="mr-2 h-4 w-4" /> Modo Excel
+              </Button>
+            </>
+          )}
+          {canZerar && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button size="sm" className="bg-red-900 text-white hover:bg-red-950" disabled={arquivarAtivos.isPending || assets.length === 0}>
+                  <Archive className="mr-2 h-4 w-4" /> Zerar ativos
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Zerar os ativos?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Os {assets.length} ativo(s) cadastrado(s) serão guardados no Container e removidos do almoxarifado.
+                    Itens, colaboradores, departamentos, locais e movimentações são mantidos.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction className="bg-red-900 text-white hover:bg-red-950" onClick={() => arquivarAtivos.mutate()}>
+                    Zerar ativos
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+        </div>
       </div>
       {canWrite && bulkOpen && (
         <AssetsBulkCard assets={assets} items={items} categories={categories} collaborators={collaborators} />

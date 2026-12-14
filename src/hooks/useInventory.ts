@@ -1717,6 +1717,24 @@ export function useArquivarAlmoxarifado() {
   });
 }
 
+/** Copia todos os patrimônios para o container e os remove do almoxarifado. Itens e cadastros são mantidos. */
+export function useArquivarAtivos() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error } = await (supabase as any).rpc("arquivar_ativos");
+      if (error) throw error;
+      return data as { id: string | null; counts: Record<string, number> };
+    },
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ["inventory"] });
+      const n = res?.counts?.inventory_assets ?? 0;
+      toast.success(n > 0 ? `${n} ativo(s) guardado(s) no Container e removido(s) do almoxarifado.` : "Nenhum ativo para arquivar.");
+    },
+    onError: (e: any) => toast.error(e.message ?? "Não foi possível arquivar os ativos"),
+  });
+}
+
 /** Restaura só os colaboradores de um lote do Container (pula os que já existem). */
 export function useRecuperarColaboradores() {
   return useRecuperarParcialContainer("recuperar_colaboradores", "colaborador(es)", "colaboradores");
