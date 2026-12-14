@@ -24,6 +24,7 @@ export function useTaskChecklist(taskId: string | null) {
 
 function invalidateChecklist(qc: ReturnType<typeof useQueryClient>, taskId: string) {
   qc.invalidateQueries({ queryKey: ["task-checklist", taskId] });
+  qc.invalidateQueries({ queryKey: ["task-progress"] });
 }
 
 export function useAddTaskChecklistItem() {

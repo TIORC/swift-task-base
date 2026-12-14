@@ -16,6 +16,9 @@ import { TaskDueDate } from "@/components/TaskDueDate";
 import RecurringTasksAdmin from "@/pages/RecurringTasksAdmin";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PageHeader } from "@/components/PageHeader";
+import { TaskProgress } from "@/components/TaskProgress";
+import { useTasksProgress } from "@/hooks/useTaskProgress";
+import { taskPercent } from "@/lib/task-progress";
 import { StatusBadge } from "@/components/StatusBadge";
 import { EmptyState } from "@/components/EmptyState";
 import { Card, CardContent } from "@/components/ui/card";
@@ -118,6 +121,7 @@ const Tasks = () => {
     weekday: weekdayFilter === "all" ? undefined : weekdayFilter,
   }, !roleLoading);
   const advancedFiltered = taskPage?.tasks ?? [];
+  const { data: progressByTask = {} } = useTasksProgress(advancedFiltered.map((t) => t.id));
   const chipCounts = taskPage?.counts ?? {};
   const totalPages = taskPageCount(taskPage?.total ?? 0);
   useEffect(() => {
@@ -314,6 +318,7 @@ const Tasks = () => {
             const recurring = isRecurringTask(task);
             const recDays: string[] = Array.isArray((task as any).recurrence_days) ? (task as any).recurrence_days : [];
             const startTime = (task as any).recurrence_start_time as string | null;
+            const percent = taskPercent(task.status, progressByTask[task.id] ?? { total: 0, done: 0 });
 
             return (
               <div
@@ -359,6 +364,7 @@ const Tasks = () => {
                 <TaskDueDate dueDate={task.due_date} done={task.status === "done"} className="shrink-0" />
                 <StatusBadge type="status" value={task.status} />
                 <StatusBadge type="priority" value={task.priority} />
+                <TaskProgress percent={percent} className="shrink-0" />
 
                 {!isGestor && isMyTask && isActive && (
                   <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>

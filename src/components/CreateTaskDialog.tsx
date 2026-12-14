@@ -4,7 +4,9 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { CalendarIcon, Loader2, Plus, Repeat, X } from "lucide-react";
+import { CalendarIcon, GitBranch, Loader2, Plus, Repeat, X } from "lucide-react";
+import { toast } from "sonner";
+import { useCreateTaskFlowSteps, type NewFlowStep } from "@/hooks/useTaskFlow";
 import { cn } from "@/lib/utils";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -80,6 +82,21 @@ export function CreateTaskDialog({ open, onOpenChange, defaultStatus = "backlog"
   });
 
 
+  // Fluxo: etapas em sequência, cada uma com responsável. Só a seguinte à última concluída fica ativa.
+  const [useFlow, setUseFlow] = useState(false);
+  const [flowSteps, setFlowSteps] = useState<NewFlowStep[]>([]);
+  const [flowTitle, setFlowTitle] = useState("");
+  const [flowAssignee, setFlowAssignee] = useState("");
+  const [flowDue, setFlowDue] = useState("");
+  const addFlowStep = () => {
+    const t = flowTitle.trim();
+    if (!t || !flowAssignee) return;
+    setFlowSteps((prev) => [...prev, { title: t, assignee_id: flowAssignee, due_date: flowDue || null }]);
+    setFlowTitle("");
+    setFlowAssignee("");
+    setFlowDue("");
+  };
+
   const [checklist, setChecklist] = useState<string[]>([]);
   const [newItem, setNewItem] = useState("");
   const addItem = () => {
@@ -118,8 +135,11 @@ export function CreateTaskDialog({ open, onOpenChange, defaultStatus = "backlog"
     [profiles, adminIds]
   );
   const createTask = useCreateTask();
+  const createFlow = useCreateTaskFlowSteps();
 
   const isRecurring = recurrenceType !== "none";
+  // Fluxo não se aplica a tarefas recorrentes (o modelo recorrente gera cópias).
+  const flowActive = useFlow && !isRecurring;
 
   const toNextBusinessDay = (d: Date): Date => {
     const out = new Date(d);
@@ -129,7 +149,11 @@ export function CreateTaskDialog({ open, onOpenChange, defaultStatus = "backlog"
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const adjustedLegal = legalDate ? (legalIsBusinessDay ? toNextBusinessDay(legalDate) : legalDate) : null;
+    if (flowActive && flowSteps.length === 0) {
+      toast.error("Adicione pelo menos uma etapa ao fluxo, ou desligue o fluxo.");
+      return;
+    }
+    const adjustedLegal =legalDate ? (legalIsBusinessDay ? toNextBusinessDay(legalDate) : legalDate) : null;
     const adjustedMeta = metaDate ? (metaIsBusinessDay ? toNextBusinessDay(metaDate) : metaDate) : null;
     createTask.mutate(
       {
@@ -162,7 +186,11 @@ export function CreateTaskDialog({ open, onOpenChange, defaultStatus = "backlog"
       } as any,
 
       {
-        onSuccess: () => {
+        onSuccess: (task) => {
+          if (flowActive && flowSteps.length) {
+            createFlow.mutate({ taskId: task.id, steps: flowSteps });
+          }
+          setUseFlow(false); setFlowSteps([]); setFlowTitle(""); setFlowAssignee(""); setFlowDue("");
           onOpenChange(false);
           setTitle(""); setDescription(""); setPriority("medium"); setStatus(defaultStatus);
           setAssignedTo(""); setDueDate(undefined);
@@ -179,7 +207,7 @@ export function CreateTaskDialog({ open, onOpenChange, defaultStatus = "backlog"
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto p-0">
+      <DialogContent className="sm:max-w-3xl w-[95vw] max-h-[92vh] overflow-y-auto p-0">
         <div className="p-6 space-y-4">
         <DialogHeader>
           <DialogTitle className="text-foreground flex items-center gap-2">
@@ -242,6 +270,69 @@ export function CreateTaskDialog({ open, onOpenChange, defaultStatus = "backlog"
               </Popover>
             </div>
           </div>
+
+          {/* Fluxo */}
+          {!isRecurring && (
+            <div className="space-y-3 rounded-lg border border-border p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <Label className="flex items-center gap-1.5"><GitBranch className="h-4 w-4 text-muted-foreground" />Fluxo (opcional)</Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Etapas em sequência, cada uma com um responsável. A próxima só é liberada quando a anterior for concluída.
+                  </p>
+                </div>
+                <Switch checked={useFlow} onCheckedChange={setUseFlow} />
+              </div>
+
+              {useFlow && (
+                <>
+                  {flowSteps.length > 0 && (
+                    <ol className="space-y-1.5">
+                      {flowSteps.map((s, i) => {
+                        const name = assignableProfiles.find((p) => p.id === s.assignee_id)?.full_name || "Sem nome";
+                        return (
+                          <li key={i} className="flex items-center gap-2 rounded-md border border-border bg-muted/30 px-2 py-1.5 text-sm">
+                            <span className="text-xs text-muted-foreground w-5">{i + 1}.</span>
+                            <span className="flex-1 break-words">{s.title}</span>
+                            {s.due_date && (
+                              <span className="text-xs text-muted-foreground shrink-0">prazo {format(new Date(`${s.due_date}T12:00:00`), "dd/MM/yyyy")}</span>
+                            )}
+                            <span className="text-xs text-muted-foreground shrink-0">{name}</span>
+                            <button
+                              type="button"
+                              onClick={() => setFlowSteps((prev) => prev.filter((_, j) => j !== i))}
+                              className="text-muted-foreground hover:text-destructive"
+                              aria-label="Remover etapa"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                  <div className="grid gap-2 sm:grid-cols-[1fr_180px_150px_auto] items-end">
+                    <Input
+                      value={flowTitle}
+                      onChange={(e) => setFlowTitle(e.target.value)}
+                      placeholder="Ex: Validar o que foi alterado"
+                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addFlowStep(); } }}
+                    />
+                    <Select value={flowAssignee} onValueChange={setFlowAssignee}>
+                      <SelectTrigger><SelectValue placeholder="Responsável" /></SelectTrigger>
+                      <SelectContent>
+                        {assignableProfiles.map((p) => <SelectItem key={p.id} value={p.id}>{p.full_name || "Sem nome"}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Input type="date" value={flowDue} onChange={(e) => setFlowDue(e.target.value)} aria-label="Prazo da etapa" />
+                    <Button type="button" variant="outline" onClick={addFlowStep} disabled={!flowTitle.trim() || !flowAssignee}>
+                      <Plus className="h-4 w-4 mr-1" /> Etapa
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           {/* Checklist */}
           <div className="space-y-2">

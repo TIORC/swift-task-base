@@ -3456,6 +3456,54 @@ export type Database = {
           },
         ]
       }
+      task_flow_steps: {
+        Row: {
+          assignee_id: string | null
+          created_at: string
+          done: boolean
+          done_at: string | null
+          done_by: string | null
+          due_date: string | null
+          id: string
+          position: number
+          task_id: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignee_id?: string | null
+          created_at?: string
+          done?: boolean
+          done_at?: string | null
+          done_by?: string | null
+          due_date?: string | null
+          id?: string
+          position?: number
+          task_id: string
+          title: string
+        }
+        Update: {
+          assignee_id?: string | null
+          created_at?: string
+          done?: boolean
+          done_at?: string | null
+          done_by?: string | null
+          due_date?: string | null
+          id?: string
+          position?: number
+          task_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_flow_steps_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task_dependencies: {
         Row: {
           created_at: string

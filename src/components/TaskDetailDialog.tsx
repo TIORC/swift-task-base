@@ -24,6 +24,10 @@ import { cn } from "@/lib/utils";
 import { TaskComments } from "@/components/TaskComments";
 import { TaskDueDate } from "@/components/TaskDueDate";
 import { TaskChecklist } from "@/components/TaskChecklist";
+import { TaskFlow } from "@/components/TaskFlow";
+import { TaskProgress } from "@/components/TaskProgress";
+import { useTasksProgress } from "@/hooks/useTaskProgress";
+import { taskPercent } from "@/lib/task-progress";
 import { TaskAttachments } from "@/components/TaskAttachments";
 import { ResponsibilityHistorySection } from "@/components/ResponsibilityHistory";
 import { TaskApprovalSection } from "@/components/TaskApprovalSection";
@@ -42,6 +46,19 @@ const RECURRING_CHECKLIST_EDITOR_EMAILS = [
   "timaracas@orcoma.com.br",
   "welder@orcoma.com.br",
 ];
+
+// Percentual da tarefa, calculado com o mesmo critério da lista de /tarefas.
+function TaskDetailProgress({ task }: { task: Task }) {
+  const { data } = useTasksProgress([task.id]);
+  const percent = taskPercent(task.status, data?.[task.id] ?? { total: 0, done: 0 });
+  if (percent === null) return null;
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-muted-foreground">Conclusão da tarefa</p>
+      <TaskProgress percent={percent} className="w-full min-w-0" />
+    </div>
+  );
+}
 
 const priorityOptions = [
   { value: "low", label: "Baixa" },
@@ -123,7 +140,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, isReadOnly }: TaskD
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto p-0">
+      <DialogContent className="sm:max-w-4xl w-[95vw] max-h-[92vh] overflow-y-auto p-0">
         <DialogHeader className="p-6 pb-0">
           <DialogTitle className="text-foreground flex items-center gap-2">
             <Timer className="h-5 w-5 text-primary" />
@@ -280,6 +297,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, isReadOnly }: TaskD
             </TabsList>
 
             <TabsContent value="details" className="space-y-4">
+              <TaskDetailProgress task={task} />
               {(task as any).is_recurring_template && (
                 <EditRecurrenceSection task={task as any} />
               )}
@@ -287,6 +305,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, isReadOnly }: TaskD
                 taskId={task.id}
                 readOnly={isReadOnly && !(isRecurringTaskRecord && canEditRecurringChecklist)}
               />
+              <TaskFlow taskId={task.id} readOnly={isReadOnly} />
               <TaskAttachments taskId={task.id} />
               {userSummaries.length > 0 && (
                 <div className="space-y-2">
