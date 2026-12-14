@@ -20,6 +20,7 @@ export const VAULT_MEMBER_EMAILS = [
   "sofia.nardes@orcoma.com.br",
   "welder@orcoma.com.br",
   "timaracas@orcoma.com.br",
+  "jadson.amaral@orcoma.com.br",
 ];
 
 // Única conta que pode alterar a palavra-chave. A verificação de verdade é feita
