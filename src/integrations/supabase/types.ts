@@ -566,6 +566,25 @@ export type Database = {
           },
         ]
       }
+      automation_trail_unlocks: {
+        Row: {
+          level: number
+          unlocked_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          level: number
+          unlocked_at?: string
+          user_id: string
+        }
+        Update: {
+          level?: number
+          unlocked_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       automations: {
         Row: {
           assigned_to: string | null
@@ -851,6 +870,180 @@ export type Database = {
         }
         Relationships: []
       }
+      eval_audit: {
+        Row: {
+          action: string
+          actor: string | null
+          at: string
+          details: NonNullable<Json>
+          id: number
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor?: string | null
+          at?: string
+          details?: NonNullable<Json>
+          id?: number
+        }
+        Update: {
+          action?: string
+          actor?: string | null
+          at?: string
+          details?: NonNullable<Json>
+          id?: number
+        }
+        Relationships: []
+      }
+      eval_cycle_participants: {
+        Row: {
+          cycle_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cycle_id: string
+          user_id: string
+        }
+        Update: {
+          cycle_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eval_cycle_participants_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "eval_cycles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      eval_cycles: {
+        Row: {
+          closed_at: string | null
+          created_at: string
+          ends_on: string
+          id: string
+          starts_on: string
+          status: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string | null
+          created_at?: string
+          ends_on: string
+          id?: string
+          starts_on: string
+          status?: string
+          title: string
+        }
+        Update: {
+          closed_at?: string | null
+          created_at?: string
+          ends_on?: string
+          id?: string
+          starts_on?: string
+          status?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      eval_results: {
+        Row: {
+          attribute: string
+          avg_score: number | null
+          computed_at: string
+          cycle_id: string
+          evaluated_id: string
+          score100: number | null
+          valid_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          attribute: string
+          avg_score?: number | null
+          computed_at?: string
+          cycle_id: string
+          evaluated_id: string
+          score100?: number | null
+          valid_count?: number
+        }
+        Update: {
+          attribute?: string
+          avg_score?: number | null
+          computed_at?: string
+          cycle_id?: string
+          evaluated_id?: string
+          score100?: number | null
+          valid_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eval_results_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "eval_cycles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      eval_scores: {
+        Row: {
+          attribute: string
+          cycle_id: string
+          evaluated_id: string
+          evaluator_id: string
+          score: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attribute: string
+          cycle_id: string
+          evaluated_id: string
+          evaluator_id: string
+          score: number
+          updated_at?: string
+        }
+        Update: {
+          attribute?: string
+          cycle_id?: string
+          evaluated_id?: string
+          evaluator_id?: string
+          score?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eval_scores_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "eval_cycles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gamification_snapshots: {
+        Row: {
+          data: NonNullable<Json>
+          id: number
+          taken_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          data: NonNullable<Json>
+          id?: number
+          taken_at?: string
+        }
+        Update: {
+          data?: NonNullable<Json>
+          id?: number
+          taken_at?: string
+        }
+        Relationships: []
+      }
       gamification_stats_cache: {
         Row: {
           computed_at: string
@@ -1055,7 +1248,7 @@ export type Database = {
           item_id: string
           location_id: string | null
           notes: string | null
-          patrimony_number: string
+          patrimony_number: string | null
           serial_number: string | null
           status: string
           supplier: string | null
@@ -1074,7 +1267,7 @@ export type Database = {
           item_id: string
           location_id?: string | null
           notes?: string | null
-          patrimony_number: string
+          patrimony_number?: string | null
           serial_number?: string | null
           status?: string
           supplier?: string | null
@@ -1092,7 +1285,7 @@ export type Database = {
           item_id?: string
           location_id?: string | null
           notes?: string | null
-          patrimony_number?: string
+          patrimony_number?: string | null
           serial_number?: string | null
           status?: string
           supplier?: string | null
@@ -3265,6 +3458,25 @@ export type Database = {
         }
         Relationships: []
       }
+      support_trail_unlocks: {
+        Row: {
+          level: number
+          unlocked_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          level: number
+          unlocked_at?: string
+          user_id: string
+        }
+        Update: {
+          level?: number
+          unlocked_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       system_backups: {
         Row: {
           auth_user_count: number
@@ -3449,54 +3661,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "task_checklist_items_task_id_fkey"
-            columns: ["task_id"]
-            isOneToOne: false
-            referencedRelation: "tasks"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      task_flow_steps: {
-        Row: {
-          assignee_id: string | null
-          created_at: string
-          done: boolean
-          done_at: string | null
-          done_by: string | null
-          due_date: string | null
-          id: string
-          position: number
-          task_id: string
-          title: string
-        }
-        ComputedFields: never
-        Insert: {
-          assignee_id?: string | null
-          created_at?: string
-          done?: boolean
-          done_at?: string | null
-          done_by?: string | null
-          due_date?: string | null
-          id?: string
-          position?: number
-          task_id: string
-          title: string
-        }
-        Update: {
-          assignee_id?: string | null
-          created_at?: string
-          done?: boolean
-          done_at?: string | null
-          done_by?: string | null
-          due_date?: string | null
-          id?: string
-          position?: number
-          task_id?: string
-          title?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "task_flow_steps_task_id_fkey"
             columns: ["task_id"]
             isOneToOne: false
             referencedRelation: "tasks"
@@ -4099,6 +4263,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      _eval_attrs: { Args: Record<PropertyKey, never>; Returns: string[] }
+      _eval_recompute: { Args: { _cycle: string }; Returns: undefined }
       _gamification_stats_compute: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -4116,6 +4282,8 @@ export type Database = {
           user_id: string
         }[]
       }
+      _sync_automation_trail: { Args: { _uid: string }; Returns: undefined }
+      _sync_support_trail: { Args: { _uid: string }; Returns: undefined }
       acknowledge_change_alerts: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -4134,6 +4302,7 @@ export type Database = {
         Returns: number
       }
       arquivar_almoxarifado: { Args: Record<PropertyKey, never>; Returns: Json }
+      arquivar_ativos: { Args: Record<PropertyKey, never>; Returns: Json }
       automation_set_assignees: {
         Args: { _automation_id: string; _user_ids: string[]; _xp: number[] }
         Returns: undefined
@@ -4162,6 +4331,35 @@ export type Database = {
         Args: { _automation_id: string; _user: string }
         Returns: boolean
       }
+      eval_admin_correct_score: {
+        Args: {
+          _attribute: string
+          _cycle: string
+          _evaluated: string
+          _evaluator: string
+          _motivo: string
+          _score: number
+        }
+        Returns: undefined
+      }
+      eval_close_cycle: { Args: { _cycle: string }; Returns: undefined }
+      eval_open_cycle: {
+        Args: {
+          _ends: string
+          _participants: string[]
+          _starts: string
+          _title: string
+        }
+        Returns: string
+      }
+      eval_submit_scores: {
+        Args: { _cycle: string; _evaluated: string; _scores: Json }
+        Returns: undefined
+      }
+      gamification_snapshot_take: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       gamification_stats: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -4174,6 +4372,7 @@ export type Database = {
           medals_month: number
           medals_year: number
           seed_xp: number
+          snapshot_at: string
           tasks_done: number
           total_xp: number
           user_id: string
@@ -4330,6 +4529,28 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      hippocampus_vault_update: {
+        Args: {
+          p_content: string
+          p_id: string
+          p_keyword: string
+          p_title: string
+        }
+        Returns: {
+          content: string
+          created_at: string
+          created_by: string | null
+          id: string
+          title: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "hippocampus_vault_items"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       hippocampus_vault_verify: {
         Args: { p_keyword: string }
         Returns: undefined
@@ -4410,7 +4631,6 @@ export type Database = {
       }
       user_client_ids: { Args: { _user_id: string }; Returns: string[] }
       user_sector_codes: { Args: { _user_id: string }; Returns: string[] }
-      arquivar_ativos: { Args: Record<PropertyKey, never>; Returns: Json }
       zerar_estoque: { Args: Record<PropertyKey, never>; Returns: number }
     }
     Enums: {
