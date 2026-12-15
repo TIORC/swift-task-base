@@ -60,12 +60,12 @@ const blankRow = (status: AssetStatus = "available"): GridRow => ({
 });
 
 const existingRow = (a: InventoryAsset, lastDamage: string): GridRow => ({
-  key: a.id, assetId: a.id, itemId: a.item_id, patrimony: a.patrimony_number, serial: a.serial_number ?? "",
+  key: a.id, assetId: a.id, itemId: a.item_id, patrimony: a.patrimony_number ?? "", serial: a.serial_number ?? "",
   value: String(a.value ?? 0), status: a.status, locationId: a.location_id ?? "",
   collaboratorId: a.collaborator_id ?? "", department: a.department ?? "", notes: a.notes ?? "",
   damageMonth: lastDamage ? lastDamage.slice(5, 7) : "", damageYear: lastDamage ? lastDamage.slice(0, 4) : "", damageOriginal: lastDamage,
   original: {
-    itemId: a.item_id, patrimony: a.patrimony_number, serial: a.serial_number ?? null, value: a.value ?? 0,
+    itemId: a.item_id, patrimony: a.patrimony_number ?? "", serial: a.serial_number ?? null, value: a.value ?? 0,
     status: a.status, locationId: a.location_id ?? null, collaboratorId: a.collaborator_id ?? null,
     department: a.department ?? null,
   },
@@ -142,7 +142,7 @@ export function AssetGrid({
       .sort((a, b) =>
         (a.department ?? "").localeCompare(b.department ?? "", "pt-BR", { sensitivity: "base" })
         || collabName(a.collaborator_id ?? "").localeCompare(collabName(b.collaborator_id ?? ""), "pt-BR", { sensitivity: "base" })
-        || a.patrimony_number.localeCompare(b.patrimony_number, "pt-BR", { numeric: true }))
+        || (a.patrimony_number ?? "").localeCompare(b.patrimony_number ?? "", "pt-BR", { numeric: true }))
       .map((a) => existingRow(a, lastDamageMonth(movements, a.id))),
   );
   const [errors, setErrors] = useState<string[]>([]);
@@ -217,7 +217,8 @@ export function AssetGrid({
 
       const rowErrors: string[] = [];
       if (!r.itemId) rowErrors.push(`Linha ${n}: selecione o item`);
-      if (!r.patrimony.trim()) rowErrors.push(`Linha ${n}: informe o nº de patrimônio`);
+      // Patrimônio é opcional; na aba Ativos a categoria (do item) é obrigatória.
+      if (ativos && !itemCategoryId(r.itemId)) rowErrors.push(`Linha ${n}: informe a categoria`);
       const value = Number(r.value);
       if (Number.isNaN(value) || value < 0) rowErrors.push(`Linha ${n}: valor inválido`);
       if (rowErrors.length) {
@@ -227,7 +228,7 @@ export function AssetGrid({
 
       const base = {
         item_id: r.itemId,
-        patrimony_number: r.patrimony.trim(),
+        patrimony_number: orNull(r.patrimony),
         serial_number: orNull(r.serial),
         value,
         status: r.status,
@@ -243,7 +244,7 @@ export function AssetGrid({
           id: r.assetId,
           ...base,
           original: {
-            item_id: o.itemId, patrimony_number: o.patrimony, serial_number: o.serial, value: o.value,
+            item_id: o.itemId, patrimony_number: orNull(o.patrimony), serial_number: o.serial, value: o.value,
             status: o.status, location_id: o.locationId, collaborator_id: o.collaboratorId, department: o.department,
           },
         });
@@ -443,7 +444,7 @@ export function AssetGrid({
                           ))}
                         </select>
                       </td>
-                      <td className="px-2 py-1">{cell("patrimony", { placeholder: "nº patrimônio", className: "w-32" })}</td>
+                      <td className="px-2 py-1">{cell("patrimony", { placeholder: "opcional", className: "w-32" })}</td>
                       <td className="px-2 py-1">{cell("value", { type: "number", min: 0, className: "w-28" })}</td>
                       <td className="px-2 py-1">{statusSelect}</td>
                       <td className="px-2 py-1"><span className={`${readOnlyClass} max-w-[220px]`}>{r.itemId ? descriptionOf(r.itemId) : "—"}</span></td>
@@ -454,7 +455,7 @@ export function AssetGrid({
                     </>
                   ) : (
                     <>
-                      <td className="px-2 py-1">{cell("patrimony", { placeholder: "nº patrimônio", className: "w-32" })}</td>
+                      <td className="px-2 py-1">{cell("patrimony", { placeholder: "opcional", className: "w-32" })}</td>
                       <td className="px-2 py-1">{itemSelect}</td>
                       <td className="px-2 py-1">{cell("serial", { placeholder: "opcional" })}</td>
                       <td className="px-2 py-1">{cell("value", { type: "number", min: 0, className: "w-28" })}</td>
@@ -498,7 +499,7 @@ export function AssetGrid({
                         title="Excluir patrimônio"
                         onClick={() => {
                           const asset = assets.find((x) => x.id === r.assetId);
-                          if (!asset || !onDeleteAsset || !window.confirm(`Excluir o patrimônio ${asset.patrimony_number}? O histórico é mantido.`)) return;
+                          if (!asset || !onDeleteAsset || !window.confirm(`Excluir o patrimônio ${asset.patrimony_number || "(sem nº de patrimônio)"}? O histórico é mantido.`)) return;
                           onDeleteAsset(asset);
                           removeRow(r.key);
                         }}

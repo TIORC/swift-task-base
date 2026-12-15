@@ -147,7 +147,7 @@ export function buildDamageImportPlan(text: string, data: PlanData): DamageImpor
       return;
     }
 
-    const asset = data.assets.find((a) => a.patrimony_number.trim() === patrimony);
+    const asset = data.assets.find((a) => (a.patrimony_number ?? "").trim() === patrimony);
     if (!asset) {
       skippedNoAsset++;
       errors.push(`Linha ${n}: patrimônio ${patrimony} não está cadastrado. Cadastre-o na aba Ativos.`);

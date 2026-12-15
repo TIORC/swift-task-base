@@ -66,7 +66,7 @@ export function buildAssetImportPlan(text: string, data: PlanData): AssetImportP
   const errors: string[] = [];
   const rows: ImportAssetRow[] = [];
   const newItems = new Map<string, NewItemToCreate>();
-  const usedPatrimony = new Set(data.assets.map((a) => a.patrimony_number.trim()));
+  const usedPatrimony = new Set(data.assets.map((a) => (a.patrimony_number ?? "").trim()));
   let skippedNoPatrimony = 0;
   const unmatchedCollaborators = new Set<string>();
 

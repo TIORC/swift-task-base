@@ -1787,7 +1787,7 @@ function AtivosPanel({ assets, items, locations, categories, collaborators, move
   const rows = assets.filter((a) => ATIVO_COLUMNS.every((c) => colFilters[c].length === 0 || colFilters[c].includes(ativoValue(c, a)))).sort((a, b) =>
     (a.department ?? "").localeCompare(b.department ?? "", "pt-BR", { sensitivity: "base" })
     || collabName(a.collaborator_id).localeCompare(collabName(b.collaborator_id), "pt-BR", { sensitivity: "base" })
-    || a.patrimony_number.localeCompare(b.patrimony_number, "pt-BR", { numeric: true }),
+    || (a.patrimony_number ?? "").localeCompare(b.patrimony_number ?? "", "pt-BR", { numeric: true }),
   );
   const totalPages = Math.max(1, Math.ceil(rows.length / ATIVOS_PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -1931,7 +1931,7 @@ function AssetTable({ assets, items, locations, collaborators, canWrite, canMana
   const sortedAssets = [...assets].sort((a, b) =>
     (a.department ?? "").localeCompare(b.department ?? "", "pt-BR", { sensitivity: "base" })
     || collabName(a.collaborator_id).localeCompare(collabName(b.collaborator_id), "pt-BR", { sensitivity: "base" })
-    || a.patrimony_number.localeCompare(b.patrimony_number, "pt-BR", { numeric: true }),
+    || (a.patrimony_number ?? "").localeCompare(b.patrimony_number ?? "", "pt-BR", { numeric: true }),
   );
   return (
     <Card><CardContent className="p-0 overflow-x-auto">
@@ -1994,7 +1994,7 @@ function DamagedAssetTable({ assets, items, collaborators, movements, canWrite, 
   const sorted = [...assets].sort((a, b) =>
     (a.department ?? "").localeCompare(b.department ?? "", "pt-BR", { sensitivity: "base" })
     || collabName(a.collaborator_id).localeCompare(collabName(b.collaborator_id), "pt-BR", { sensitivity: "base" })
-    || a.patrimony_number.localeCompare(b.patrimony_number, "pt-BR", { numeric: true }),
+    || (a.patrimony_number ?? "").localeCompare(b.patrimony_number ?? "", "pt-BR", { numeric: true }),
   );
   return (
     <Card><CardContent className="p-0 overflow-x-auto">

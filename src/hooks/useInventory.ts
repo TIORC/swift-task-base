@@ -49,7 +49,7 @@ export interface InventoryItem {
 export interface InventoryAsset {
   id: string;
   item_id: string;
-  patrimony_number: string;
+  patrimony_number: string | null;
   serial_number: string | null;
   value: number;
   status: AssetStatus;
@@ -383,7 +383,7 @@ export type AssetBatchRow =
       kind: "update";
       id: string;
       item_id: string;
-      patrimony_number: string;
+      patrimony_number: string | null;
       serial_number: string | null;
       value: number;
       status: AssetStatus;
@@ -391,14 +391,14 @@ export type AssetBatchRow =
       collaborator_id: string | null;
       department: string | null;
       original: {
-        item_id: string; patrimony_number: string; serial_number: string | null; value: number;
+        item_id: string; patrimony_number: string | null; serial_number: string | null; value: number;
         status: string; location_id: string | null; collaborator_id: string | null; department: string | null;
       };
     }
   | {
       kind: "new";
       item_id: string;
-      patrimony_number: string;
+      patrimony_number: string | null;
       serial_number: string | null;
       value: number;
       status: AssetStatus;
