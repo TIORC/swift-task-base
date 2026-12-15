@@ -139,6 +139,7 @@ export const INVENTORY_ADMIN_EMAILS = [
   "sofia.nardes@orcoma.com.br",
   "timaracas@orcoma.com.br",
   "welder@orcoma.com.br",
+  "jadson.amaral@orcoma.com.br",
 ];
 
 export function canManageInventory(email: string | null | undefined): boolean {

@@ -1766,7 +1766,7 @@ function AtivosPanel({ assets, items, locations, categories, collaborators, move
     switch (col) {
       case "ativo": return item?.name ?? "—";
       case "categoria": return catName(item?.category_id ?? null);
-      case "patrimonio": return a.patrimony_number;
+      case "patrimonio": return a.patrimony_number || "—";
       case "valor": return currency(a.value ?? 0);
       case "status": return ATIVO_STATUS_TEXT[a.status] ?? a.status;
       case "descricao": return item?.description || "—";
