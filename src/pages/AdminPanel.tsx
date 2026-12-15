@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { PageHeader } from "@/components/PageHeader";
@@ -20,7 +21,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import {
-  ShieldCheck, UserPlus, KeyRound, Trash2, Users, Loader2, Search, Shield, Settings2, Headset, Building2,
+  ShieldCheck, UserPlus, KeyRound, Trash2, Users, Loader2, Search, Shield, Settings2, Headset, Building2, Scroll,
 } from "lucide-react";
 import { UserPermissionsDialog } from "@/components/UserPermissionsDialog";
 import { UserSectorsDialog } from "@/components/UserSectorsDialog";
@@ -175,6 +176,7 @@ const AdminPanel = () => {
   }, []);
 
   // Bulk create support users
+  const navigate = useNavigate();
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkLoading, setBulkLoading] = useState(false);
   const [bulkResult, setBulkResult] = useState<{ created: number; skipped: number; errors: { email: string; error: string }[] } | null>(null);
@@ -291,6 +293,10 @@ const AdminPanel = () => {
         icon={<ShieldCheck className="h-5 w-5" />}
         actions={
           <div className="flex gap-2">
+            <Button variant="outline" onClick={() => navigate("/admin/guilda")} className="gap-2">
+              <Scroll className="h-4 w-4" />
+              Guardião da Guilda
+            </Button>
             <Button variant="outline" onClick={() => setBulkOpen(true)} className="gap-2">
               <Headset className="h-4 w-4" />
               Criar Usuários Suporte TI

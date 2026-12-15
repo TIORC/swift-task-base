@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { AVATAR_IMAGES } from "@/lib/gamification-avatars";
 
 // ============================================================================
 // FONTE ÚNICA DE VERDADE
@@ -18,28 +19,51 @@ import { useAuth } from "@/hooks/useAuth";
 //  - 1 medalha a cada 30 tarefas/chamados no mês + 1 por automação no mês
 // ============================================================================
 
+// Níveis de XP (inalterados). Só o nome exibido muda conforme o mascote.
 export const LEVELS = [
-  { level: 1, name: "Ferro", minXp: 0, icon: "⚙️" },
-  { level: 2, name: "Bronze", minXp: 500, icon: "🥉" },
-  { level: 3, name: "Prata", minXp: 1500, icon: "🥈" },
-  { level: 4, name: "Ouro", minXp: 3000, icon: "🥇" },
-  { level: 5, name: "Platina", minXp: 5000, icon: "💠" },
-  { level: 6, name: "Diamante", minXp: 8000, icon: "💎" },
-  { level: 7, name: "Mestre", minXp: 12000, icon: "🏆" },
-  { level: 8, name: "Desafiante", minXp: 15000, icon: "👑" },
+  { level: 1, name: "Ferro", minXp: 0 },
+  { level: 2, name: "Bronze", minXp: 500 },
+  { level: 3, name: "Prata", minXp: 1500 },
+  { level: 4, name: "Ouro", minXp: 3000 },
+  { level: 5, name: "Platina", minXp: 5000 },
+  { level: 6, name: "Diamante", minXp: 8000 },
+  { level: 7, name: "Mestre", minXp: 12000 },
+  { level: 8, name: "Desafiante", minXp: 15000 },
 ];
 
-export function getLevel(xp: number) {
-  let current = LEVELS[0];
-  for (const l of LEVELS) {
-    if (xp >= l.minXp) current = l;
-    else break;
-  }
-  const nextLevel = LEVELS.find((l) => l.minXp > xp);
-  const progressToNext = nextLevel
-    ? ((xp - current.minXp) / (nextLevel.minXp - current.minXp)) * 100
+// Título de cada nível (mesma ordem de LEVELS), por mascote. Mascote vem de AVATAR_IMAGES (campo alt).
+export const MASCOT_TITULOS: Record<string, string[]> = {
+  Corvo: ["Filhote Misterioso", "Corvo Aprendiz", "Explorador", "Astuto", "Guardião", "Veterano", "Arcano", "Lendário"],
+  Mamute: ["Filhote Glacial", "Mamute Aprendiz", "Explorador das Geleiras", "Colosso", "Guardião Ancestral", "Titã Glacial", "Senhor das Montanhas", "Colosso Lendário"],
+  Fantasma: ["Espírito Perdido", "Fantasminha", "Assombração", "Espectro", "Guardião Espiritual", "Fantasma Sombrio", "Espírito Arcano", "Espectro Lendário"],
+  Lince: ["Filhote Selvagem", "Lince Aprendiz", "Rastreador", "Caçador Ágil", "Sentinela", "Predador Experiente", "Mestre da Caçada", "Lince Lendário"],
+};
+
+/** Nível atual do colaborador (XP inalterado) com o título do mascote. */
+export function getLevel(xp: number, fullName: string) {
+  const mascote = AVATAR_IMAGES[fullName]?.alt ?? null;
+  const titulos = (mascote && MASCOT_TITULOS[mascote]) || null;
+  const tituloDe = (i: number) => titulos?.[i] ?? LEVELS[i].name;
+
+  let idx = 0;
+  LEVELS.forEach((l, i) => {
+    if (xp >= l.minXp) idx = i;
+  });
+  const current = LEVELS[idx];
+  const next = LEVELS[idx + 1];
+  const progressToNext = next
+    ? ((xp - current.minXp) / (next.minXp - current.minXp)) * 100
     : 100;
-  return { ...current, xp, nextLevel, progressToNext };
+
+  return {
+    ...current,
+    titulo: tituloDe(idx),
+    mascote,
+    xp,
+    nextLevel: next ? { ...next, titulo: tituloDe(idx + 1) } : undefined,
+    progressToNext,
+    niveis: LEVELS.map((l, i) => ({ ...l, titulo: tituloDe(i) })),
+  };
 }
 
 // Equipe TI exibida no Ranking XP (notas de tempo de casa apenas para exibição —
@@ -211,7 +235,7 @@ export function useRanking() {
       tasks_done: s.tasks_done,
       automations_done: s.automations_done,
       seed_xp: s.seed_xp,
-      level: getLevel(s.total_xp),
+      level: getLevel(s.total_xp, s.full_name),
       medals_year: s.medals_year,
       medals_month: s.medals_month,
     }))
@@ -221,7 +245,7 @@ export function useRanking() {
 }
 
 /** XP recente do usuário (apenas exibição da linha do tempo de pontuação). */
-function useRecentXp(userId: string | undefined) {
+export function useRecentXp(userId: string | undefined) {
   return useQuery({
     queryKey: ["gamification-recent", userId],
     enabled: !!userId,
@@ -300,7 +324,7 @@ export function useMyGamification() {
       chamadosDone: mine.chamados_done,
       autosDone: mine.automations_done,
       changesDone,
-      level: getLevel(mine.total_xp),
+      level: getLevel(mine.total_xp, mine.full_name),
       monthly: mine.monthly,
       medalsYear: mine.medals_year,
       medalsMonth: mine.medals_month,

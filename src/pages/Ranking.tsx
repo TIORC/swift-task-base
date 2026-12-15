@@ -1,4 +1,4 @@
-import { useRanking, useMyGamification, LEVELS, MEDAL_ICON, MEDAL_PER_TASKS, TI_TEAM, TI_TEAM_IDS, TI_START_DATES, formatTenure, XP_CHANGE_PCT, XP_PER_AUTOMATION, XP_PER_TASK } from "@/hooks/useGamification";
+import { useRanking, useMyGamification, MEDAL_ICON, MEDAL_PER_TASKS, TI_TEAM, TI_TEAM_IDS, TI_START_DATES, formatTenure, XP_CHANGE_PCT, XP_PER_AUTOMATION, XP_PER_TASK } from "@/hooks/useGamification";
 import { useTeamMetrics } from "@/hooks/useTeamMetrics";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -10,15 +10,10 @@ import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { Trophy, Medal, Star, Loader2, Zap, TrendingUp, Users, CheckCircle2, Bot, Clock, Building2 } from "lucide-react";
 import { SECTOR_COLORS, SECTOR_LABELS } from "@/types/sectors";
-
-// Quem tem imagem própria no ranking aparece com ela no lugar das iniciais.
-const AVATAR_IMAGES: Record<string, { src: string; alt: string }> = {
-  "Welder Silva Santos": { src: "/mamute.png", alt: "Mamute" },
-  "Angel Kauan": { src: "/lince.png", alt: "Lince" },
-  "Gabriel Anacleto": { src: "/corvo.png", alt: "Corvo" },
-  "Sofia Nardes": { src: "/calopsita.png", alt: "Calopsita" },
-  "Jadson Amaral": { src: "/fantasma.png", alt: "Fantasma" },
-};
+import { AVATAR_IMAGES } from "@/lib/gamification-avatars";
+import { LevelIcon, LISTA_NIVEIS, ITEM_NIVEL } from "@/components/LevelIcon";
+import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
 
 const Ranking = () => {
   const { data: ranking, isLoading } = useRanking();
@@ -91,8 +86,8 @@ const Ranking = () => {
                       )}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-sm font-semibold text-foreground truncate">{entry.full_name}</p>
-                          <Badge variant="outline" className="text-[10px] shrink-0">{entry.level.icon} {entry.level.name}</Badge>
+                          <Link to={`/ranking/${entry.user_id}`} className="text-sm font-semibold text-foreground truncate hover:text-primary hover:underline" title="Abrir ficha">{entry.full_name}</Link>
+                          <Badge variant="outline" className="text-[10px] shrink-0 inline-flex items-center gap-1"><LevelIcon level={entry.level.level} size={14} />{entry.level.titulo}</Badge>
                           {seedNote && <span className="text-[10px] text-muted-foreground">({seedNote})</span>}
                         </div>
                         <div className="flex items-center gap-2 mt-1">
@@ -215,9 +210,9 @@ const Ranking = () => {
               <Card className="shadow-card">
                 <CardContent className="py-6 px-6">
                   <div className="flex items-center gap-4">
-                    <div className="text-4xl">{myData.level.icon}</div>
+                    <LevelIcon level={myData.level.level} size={56} />
                     <div className="flex-1">
-                      <p className="text-lg font-bold text-foreground">{myData.level.name}</p>
+                      <p className="text-lg font-bold text-foreground">{myData.level.titulo}</p>
                       <p className="text-sm text-muted-foreground">Nível {myData.level.level}</p>
                       <div className="flex items-center gap-2 mt-2">
                         <Progress value={myData.level.progressToNext} className="h-2 flex-1" />
@@ -289,21 +284,21 @@ const Ranking = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-2">
-                    {LEVELS.map((l) => {
+                  <motion.div variants={LISTA_NIVEIS} initial="hidden" animate="show" className="space-y-2">
+                    {myData.level.niveis.map((l) => {
                       const reached = myData.totalXp >= l.minXp;
                       return (
-                        <div key={l.level} className={`flex items-center gap-3 rounded-xl p-2.5 transition-colors ${reached ? "bg-primary/5" : "bg-muted/30 opacity-50"}`}>
-                          <span className="text-lg">{l.icon}</span>
+                        <motion.div key={l.level} variants={ITEM_NIVEL} className={`flex items-center gap-3 rounded-xl p-2.5 transition-colors ${reached ? "bg-primary/5" : "bg-muted/30 opacity-50"}`}>
+                          <LevelIcon level={l.level} size={26} />
                           <div className="flex-1">
-                            <p className={`text-sm font-medium ${reached ? "text-foreground" : "text-muted-foreground"}`}>{l.name}</p>
+                            <p className={`text-sm font-medium ${reached ? "text-foreground" : "text-muted-foreground"}`}>{l.titulo}</p>
                           </div>
                           <span className="text-xs text-muted-foreground">{l.minXp} XP</span>
                           {reached && <Badge variant="outline" className="text-[10px] text-primary border-primary/20">✓</Badge>}
-                        </div>
+                        </motion.div>
                       );
                     })}
-                  </div>
+                  </motion.div>
                 </CardContent>
               </Card>
 

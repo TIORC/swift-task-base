@@ -25,11 +25,14 @@ import Tasks from "./pages/Tasks";
 import Notifications from "./pages/Notifications";
 import Automations from "./pages/Automations";
 import Ranking from "./pages/Ranking";
+import FichaPersonagem from "./pages/FichaPersonagem";
+import Avaliacoes from "./pages/Avaliacoes";
 import FocusMode from "./pages/FocusMode";
 import DependencyMap from "./pages/DependencyMap";
 import ManagerDashboard from "./pages/ManagerDashboard";
 import AdminPanel from "./pages/AdminPanel";
 import RecurringTasksAdmin from "./pages/RecurringTasksAdmin";
+import AdminGuilda from "./pages/AdminGuilda";
 import NotFound from "./pages/NotFound";
 import Reports from "./pages/Reports";
 import ReportsSupport from "./pages/ReportsSupport";
@@ -128,6 +131,15 @@ function ProtectedTI({ children }: { children: React.ReactNode }) {
   );
 }
 
+// Mesma proteção do ProtectedTI, mas sem o layout com menu: a tela ocupa tudo.
+function FullscreenProtectedTI({ children }: { children: React.ReactNode }) {
+  return (
+    <RequireAuth>
+      <SystemGate system="ti">{children}</SystemGate>
+    </RequireAuth>
+  );
+}
+
 function ProtectedSocial({ children }: { children: React.ReactNode }) {
   return (
     <RequireAuth>
@@ -201,11 +213,14 @@ const AppRoutes = () => (
     <Route path="/notifications" element={<ProtectedTI><RoleGate route="/notifications"><Notifications /></RoleGate></ProtectedTI>} />
     <Route path="/automations" element={<ProtectedTI><RoleGate route="/automations"><Automations /></RoleGate></ProtectedTI>} />
     <Route path="/ranking" element={<ProtectedTI><RoleGate route="/ranking"><Ranking /></RoleGate></ProtectedTI>} />
+    <Route path="/avaliacoes" element={<ProtectedTI><Avaliacoes /></ProtectedTI>} />
+    <Route path="/ranking/:userId" element={<FullscreenProtectedTI><RoleGate route="/ranking"><FichaPersonagem /></RoleGate></FullscreenProtectedTI>} />
     <Route path="/focus" element={<ProtectedTI><RoleGate route="/focus"><FocusMode /></RoleGate></ProtectedTI>} />
     <Route path="/dependencies" element={<ProtectedTI><RoleGate route="/dependencies"><DependencyMap /></RoleGate></ProtectedTI>} />
     <Route path="/manager" element={<ProtectedTI><RoleGate route="/manager"><ManagerDashboard /></RoleGate></ProtectedTI>} />
     <Route path="/admin" element={<ProtectedTI><RoleGate route="/admin"><AdminPanel /></RoleGate></ProtectedTI>} />
     <Route path="/admin/recorrentes" element={<ProtectedTI><RoleGate route="/admin"><RecurringTasksAdmin /></RoleGate></ProtectedTI>} />
+    <Route path="/admin/guilda" element={<ProtectedTI><RoleGate route="/admin"><AdminGuilda /></RoleGate></ProtectedTI>} />
     <Route path="/backup" element={<ProtectedTI><RoleGate route="/admin"><SystemBackupPage /></RoleGate></ProtectedTI>} />
     <Route path="/reports" element={<ProtectedTI><RoleGate route="/reports"><Reports /></RoleGate></ProtectedTI>} />
     <Route path="/reports/chamados" element={<ProtectedTI><RoleGate route="/reports/chamados"><ReportsSupport /></RoleGate></ProtectedTI>} />
