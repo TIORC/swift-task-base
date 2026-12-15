@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { TaskProgressCounts } from "@/lib/task-progress";
+import { taskFlowClient } from "@/hooks/useTaskFlow";
 
 /**
  * Conta itens de checklist e etapas de fluxo concluídos, por tarefa.
@@ -15,7 +16,7 @@ export function useTasksProgress(taskIds: string[]) {
     queryFn: async (): Promise<Record<string, TaskProgressCounts>> => {
       const [checklist, flow] = await Promise.all([
         supabase.from("task_checklist_items").select("task_id, done").in("task_id", taskIds),
-        supabase.from("task_flow_steps").select("task_id, done").in("task_id", taskIds),
+        taskFlowClient.from("task_flow_steps").select("task_id, done").in("task_id", taskIds),
       ]);
       if (checklist.error) throw checklist.error;
       if (flow.error) throw flow.error;
