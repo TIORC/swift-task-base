@@ -25,7 +25,7 @@ import {
   useInventoryDepartments, useSaveDepartment,
   useInventoryCollaborators, useInventorySettings, useUpdateInventorySettings, useRecoverDamaged,
   useDeactivateItem, useDeleteMovement, useDeleteMovements, useDeleteAsset, useDeleteRequest,
-  useCanZerarEstoque, useZerarEstoque, useArquivarAtivos,
+  useCanZerarEstoque, useZerarEstoque, useArquivarAtivos, useCanDeleteAtivos,
   useUpdateCategory, useDeleteCategory, useUpdateLocation, useDeleteLocation, useDeleteDepartment,
   useSaveEntryBatch, useSaveExitBatch, useUpdateItem, useUpdateAsset, useUpdateMovement,
 } from "@/hooks/useInventory";
@@ -223,6 +223,7 @@ export default function Almoxarifado() {
   usePageTheme("almoxarifado");
   const canWrite = useCanWriteInventory();
   const canManage = useCanManageInventory();
+  const canDeleteAtivo = useCanDeleteAtivos();
   // Nome do TI para o lançamento pelo celular: vem da conta logada.
   const { profile } = useProfile();
   const { user } = useAuth();
@@ -1406,7 +1407,7 @@ export default function Almoxarifado() {
               onExit={() => setAssetGridOpen(false)}
             />
           ) : (
-            <AssetTable assets={assets} items={items} locations={locations} collaborators={collaborators} canWrite={canWrite} canManage={canManage} onEdit={(a) => setAssetDlg({ open: true, asset: a })} onDelete={(a) => delAsset.mutate(a.id)} />
+            <AssetTable assets={assets} items={items} locations={locations} collaborators={collaborators} canWrite={canWrite} canManage={canDeleteAtivo} onEdit={(a) => setAssetDlg({ open: true, asset: a })} onDelete={(a) => delAsset.mutate(a.id)} />
           )}
         </TabsContent>
 
@@ -1444,11 +1445,11 @@ export default function Almoxarifado() {
               defaultStatus="damaged"
               showDamageMonth
               movements={movements}
-              onDeleteAsset={canManage ? (a) => delAsset.mutate(a.id) : undefined}
+              onDeleteAsset={canDeleteAtivo ? (a) => delAsset.mutate(a.id) : undefined}
               onExit={() => setDamagedExcel(false)}
             />
           ) : (
-            <DamagedAssetTable assets={assets.filter((a) => a.status === "damaged")} items={items} collaborators={collaborators} movements={movements} canWrite={canWrite} canManage={canManage} onEdit={(a) => setAssetDlg({ open: true, asset: a })} onDelete={(a) => delAsset.mutate(a.id)} />
+            <DamagedAssetTable assets={assets.filter((a) => a.status === "damaged")} items={items} collaborators={collaborators} movements={movements} canWrite={canWrite} canManage={canDeleteAtivo} onEdit={(a) => setAssetDlg({ open: true, asset: a })} onDelete={(a) => delAsset.mutate(a.id)} />
           )}
           {!damagedExcel && (
             <>
@@ -1752,6 +1753,8 @@ function AtivosPanel({ assets, items, locations, categories, collaborators, move
   const [bulkOpen, setBulkOpen] = useState(false);
   const canZerar = useCanZerarEstoque();
   const arquivarAtivos = useArquivarAtivos();
+  const canDeleteAtivo = useCanDeleteAtivos();
+  const delAsset = useDeleteAsset();
   const [page, setPage] = useState(1);
   const [colFilters, setColFilters] = useState<Record<AtivoCol, string[]>>(EMPTY_ATIVO_FILTERS);
   const updateAsset = useUpdateAsset();
@@ -1865,6 +1868,7 @@ function AtivosPanel({ assets, items, locations, categories, collaborators, move
               onChange={(next) => setColFilter(c, next)}
             />
           ))}
+          {canDeleteAtivo && <TableHead className="text-right">Ações</TableHead>}
         </TableRow></TableHeader>
         <TableBody>
           {pageRows.map((a) => {
@@ -1895,10 +1899,21 @@ function AtivosPanel({ assets, items, locations, categories, collaborators, move
                   {hist.length > 3 && <div className="text-muted-foreground">+{hist.length - 3} anteriores</div>}
                 </TableCell>
                 <TableCell className="max-w-[220px] text-xs">{a.notes || "—"}</TableCell>
+                {canDeleteAtivo && (
+                  <TableCell>
+                    <div className="flex justify-end">
+                      <RowActions
+                        deleteTitle="Excluir ativo"
+                        deleteDescription={`O ativo ${item?.name ?? "—"}${a.patrimony_number ? ` (patrimônio ${a.patrimony_number})` : ""} será excluído do almoxarifado. O histórico de movimentações é mantido.`}
+                        onDelete={() => delAsset.mutate(a.id)}
+                      />
+                    </div>
+                  </TableCell>
+                )}
               </TableRow>
             );
           })}
-          {rows.length === 0 && <TableRow><TableCell colSpan={10} className="text-center text-muted-foreground py-6">{emptyText}</TableCell></TableRow>}
+          {rows.length === 0 && <TableRow><TableCell colSpan={canDeleteAtivo ? 11 : 10} className="text-center text-muted-foreground py-6">{emptyText}</TableCell></TableRow>}
         </TableBody>
       </Table>
     </CardContent></Card>

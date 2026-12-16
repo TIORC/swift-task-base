@@ -151,6 +151,24 @@ export function useCanManageInventory() {
   return canManageInventory(user?.email);
 }
 
+// Quem pode excluir patrimônios (ativos). Espelha a policy inv_assets_delete_restrito no banco.
+export const ATIVOS_DELETE_EMAILS = [
+  "angel.kauan@orcoma.com.br",
+  "gabriel.anacleto@orcoma.com.br",
+  "jadson.amaral@orcoma.com.br",
+  "timaracas@orcoma.com.br",
+  "welder@orcoma.com.br",
+];
+
+export function canDeleteAtivos(email: string | null | undefined): boolean {
+  return ATIVOS_DELETE_EMAILS.includes((email ?? "").trim().toLowerCase());
+}
+
+export function useCanDeleteAtivos() {
+  const { user } = useAuth();
+  return canDeleteAtivos(user?.email);
+}
+
 export function useInventoryCategories() {
   return useQuery({
     queryKey: ["inventory", "categories"],
@@ -428,8 +446,10 @@ export function useDeleteAsset() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("inventory_assets").delete().eq("id", id);
+      // select() devolve as linhas excluídas: se a política bloquear, o banco não dá erro, só não apaga nada.
+      const { data, error } = await supabase.from("inventory_assets").delete().eq("id", id).select("id");
       if (error) throw error;
+      if (!data?.length) throw new Error("Sem permissão para excluir este patrimônio");
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["inventory"] });
