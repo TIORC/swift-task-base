@@ -12,6 +12,7 @@ export const MENU_ACCESS_ITEMS = [
   { key: "/reports", label: "Relatórios Gerais" },
   { key: "/reports/chamados", label: "Relatório de Chamados" },
   { key: "/reports/automacoes", label: "Relatório de Automações/Sistemas" },
+  { key: "/reports/entradas-saidas", label: "Relatório de Entradas/Saídas" },
   { key: "/ranking", label: "Ranking" },
   { key: "/notifications", label: "Notificações" },
   { key: "/hipocampo", label: "Hipocampo" },
@@ -21,10 +22,10 @@ export const MENU_ACCESS_ITEMS = [
 const MENU_ACCESS_KEYS = new Set<string>(MENU_ACCESS_ITEMS.map((item) => item.key));
 
 const FALLBACK_ROUTES_BY_PROFILE: Record<RoleProfile, string[]> = {
-  admin: ["/", "/manager", "/kanban", "/tasks", "/support", "/automacoes", "/focus", "/dependencies", "/reports", "/reports/chamados", "/reports/automacoes", "/ranking", "/notifications", "/hipocampo", "/almoxarifado", "/admin"],
-  gestor: ["/manager", "/", "/kanban", "/tasks", "/automacoes", "/reports", "/reports/chamados", "/reports/automacoes", "/ranking", "/notifications", "/hipocampo", "/almoxarifado"],
-  lider: ["/manager", "/", "/kanban", "/tasks", "/automacoes", "/support", "/reports", "/reports/chamados", "/reports/automacoes", "/ranking", "/focus", "/dependencies", "/notifications", "/hipocampo", "/almoxarifado"],
-  membro: ["/kanban", "/tasks", "/automacoes", "/focus", "/dependencies", "/reports", "/reports/chamados", "/reports/automacoes", "/notifications", "/hipocampo", "/almoxarifado", "/"],
+  admin: ["/", "/manager", "/kanban", "/tasks", "/support", "/automacoes", "/focus", "/dependencies", "/reports", "/reports/chamados", "/reports/automacoes", "/reports/entradas-saidas", "/ranking", "/notifications", "/hipocampo", "/almoxarifado", "/admin"],
+  gestor: ["/manager", "/", "/kanban", "/tasks", "/automacoes", "/reports", "/reports/chamados", "/reports/automacoes", "/reports/entradas-saidas", "/ranking", "/notifications", "/hipocampo", "/almoxarifado"],
+  lider: ["/manager", "/", "/kanban", "/tasks", "/automacoes", "/support", "/reports", "/reports/chamados", "/reports/automacoes", "/reports/entradas-saidas", "/ranking", "/focus", "/dependencies", "/notifications", "/hipocampo", "/almoxarifado"],
+  membro: ["/kanban", "/tasks", "/automacoes", "/focus", "/dependencies", "/reports", "/reports/chamados", "/reports/automacoes", "/reports/entradas-saidas", "/notifications", "/hipocampo", "/almoxarifado", "/"],
 };
 
 export function canAccessMenuRoute({

@@ -288,14 +288,15 @@ body[data-theme="almoxarifado"] main [role="tabpanel"]:not([data-value="dashboar
 
     --radius: 0.75rem;
 
-    --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 220 13% 30%;
-    --sidebar-primary: 230 80% 60%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 230 80% 97%;
-    --sidebar-accent-foreground: 230 80% 45%;
-    --sidebar-border: 220 13% 93%;
-    --sidebar-ring: 230 80% 60%;
+    /* Sidebar no modo claro: azul royal profundo, com texto branco. */
+    --sidebar-background: 209 80% 52%;
+    --sidebar-foreground: 225 100% 97%;
+    --sidebar-primary: 0 0% 100%;
+    --sidebar-primary-foreground: 212 78% 38%;
+    --sidebar-accent: 212 80% 40%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 209 70% 62%;
+    --sidebar-ring: 0 0% 100%;
 
     --success: 152 69% 40%;
     --success-foreground: 0 0% 100%;
@@ -308,41 +309,41 @@ body[data-theme="almoxarifado"] main [role="tabpanel"]:not([data-value="dashboar
   }
 
   .dark {
-    --background: 222 47% 8%;
+    --background: 0 0% 6%;
     --foreground: 213 31% 91%;
 
-    --card: 222 33% 12%;
+    --card: 0 0% 9.5%;
     --card-foreground: 213 31% 91%;
 
-    --popover: 222 33% 12%;
+    --popover: 0 0% 9.5%;
     --popover-foreground: 213 31% 91%;
 
     --primary: 230 80% 62%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 222 33% 16%;
+    --secondary: 0 0% 14%;
     --secondary-foreground: 213 31% 91%;
 
-    --muted: 222 33% 16%;
-    --muted-foreground: 215 20% 55%;
+    --muted: 0 0% 14%;
+    --muted-foreground: 0 0% 62%;
 
-    --accent: 222 33% 16%;
+    --accent: 0 0% 14%;
     --accent-foreground: 213 31% 91%;
 
     --destructive: 0 72% 55%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 222 33% 18%;
-    --input: 222 33% 18%;
+    --border: 0 0% 17%;
+    --input: 0 0% 17%;
     --ring: 230 80% 62%;
 
-    --sidebar-background: 222 47% 6%;
-    --sidebar-foreground: 213 31% 80%;
+    --sidebar-background: 0 0% 3%;
+    --sidebar-foreground: 0 0% 82%;
     --sidebar-primary: 230 80% 62%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 222 33% 14%;
+    --sidebar-accent: 0 0% 12%;
     --sidebar-accent-foreground: 213 31% 91%;
-    --sidebar-border: 222 33% 14%;
+    --sidebar-border: 0 0% 13%;
     --sidebar-ring: 230 80% 62%;
 
     --success: 152 69% 40%;
@@ -358,6 +359,10 @@ body[data-theme="almoxarifado"] main [role="tabpanel"]:not([data-value="dashboar
 
 /* Social Media theme: musgo green */
 .theme-social {
+  /* Mantém a sidebar clara do Social, independente do azul do modo claro principal. */
+  --sidebar-background: 0 0% 100%;
+  --sidebar-foreground: 220 13% 30%;
+  --sidebar-border: 220 13% 93%;
   --primary: 95 30% 32%;
   --primary-foreground: 0 0% 100%;
   --ring: 95 30% 32%;
@@ -693,6 +698,32 @@ body[data-theme="almoxarifado"] :is(main, [role="dialog"], [role="alertdialog"])
 .scrollbar-azul::-webkit-scrollbar-thumb:hover {
   background-color: #2f52c9;
 }
+
+/* Sidebar clara: degradê vertical do azul médio (topo) ao azul-céu claro (base). */
+:root:not(.dark) [data-sidebar="sidebar"] {
+  background-image: linear-gradient(175deg, hsl(212 78% 47%) 0%, hsl(208 80% 54%) 68%, hsl(203 85% 80%) 100%);
+}
+/* O rodapé cai na parte clara do degradê: texto em azul-marinho para manter a leitura. */
+:root:not(.dark) [data-sidebar="footer"],
+:root:not(.dark) [data-sidebar="footer"] :is(p, span, button, svg) { color: hsl(222 60% 16%); }
+:root:not(.dark) [data-sidebar="footer"] [data-sidebar="separator"],
+:root:not(.dark) [data-sidebar="footer"] hr { background-color: hsl(212 60% 55% / 0.35); }
+:root:not(.dark) [data-sidebar="sidebar"] .scrollbar-azul { scrollbar-color: rgb(255 255 255 / 0.55) transparent; }
+:root:not(.dark) [data-sidebar="sidebar"] .scrollbar-azul::-webkit-scrollbar-thumb { background-color: rgb(255 255 255 / 0.55); }
+:root:not(.dark) [data-sidebar="sidebar"] .scrollbar-azul::-webkit-scrollbar-thumb:hover { background-color: rgb(255 255 255 / 0.8); }
+/* Sidebar escura: preto com pontinhos cinza discretos. */
+/* Ancora as camadas decorativas dos estilos de sidebar (a versão mobile já é "fixed"). */
+[data-sidebar="sidebar"]:not([data-mobile="true"]) { position: relative; }
+.dark [data-sidebar="sidebar"] {
+  background-image: radial-gradient(circle, hsl(0 0% 60% / 0.28) 1px, transparent 1.4px);
+  background-size: 14px 14px;
+}
+.theme-social [data-sidebar="sidebar"] { background-image: none; background-size: auto; }
+
+/* Estilos de sidebar: estrelas do tema Espaço. */
+@keyframes sb-twinkle { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.95; } }
+.sb-star { animation: sb-twinkle var(--sb-d, 3s) ease-in-out var(--sb-delay, 0s) infinite; }
+@media (prefers-reduced-motion: reduce) { .sb-star { animation: none; opacity: 0.5; } }
 
 /* Kanban — scrollbars azul royal (#4169E1) */
 .kanban-scroll {

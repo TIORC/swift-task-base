@@ -133,7 +133,7 @@ const xmlEscape = (v: string) => v
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
 
 /** Excel 2003 XML (abre direto no Excel, uma aba por tabela). */
-export function downloadAlmoxarifadoExcel(sheets: ExportSheet[]) {
+export function downloadAlmoxarifadoExcel(sheets: ExportSheet[], filePrefix = "almoxarifado") {
   const cell = (v: string | number) => typeof v === "number"
     ? `<Cell><Data ss:Type="Number">${Number.isFinite(v) ? v : 0}</Data></Cell>`
     : `<Cell><Data ss:Type="String">${xmlEscape(v)}</Data></Cell>`;
@@ -150,21 +150,38 @@ export function downloadAlmoxarifadoExcel(sheets: ExportSheet[]) {
 <Styles><Style ss:ID="h"><Font ss:Bold="1"/><Interior ss:Color="#D9E1F2" ss:Pattern="Solid"/></Style></Styles>
 ${worksheets}
 </Workbook>`;
-  saveBlob(new Blob([xml], { type: "application/vnd.ms-excel;charset=utf-8" }), `almoxarifado-${stamp()}.xls`);
+  saveBlob(new Blob([xml], { type: "application/vnd.ms-excel;charset=utf-8" }), `${filePrefix}-${stamp()}.xls`);
 }
 
 /** PDF em paisagem, uma seção por tabela. */
-export async function downloadAlmoxarifadoPdf(sheets: ExportSheet[]) {
+export async function downloadAlmoxarifadoPdf(
+  sheets: ExportSheet[], title = "Almoxarifado TI: exportação completa", filePrefix = "almoxarifado", subtitle = "",
+  // Conteúdo extra antes das tabelas (ex.: dashboard). Recebe o documento e o y livre; devolve o novo y.
+  intro?: (doc: import("jspdf").jsPDF, y: number) => number,
+) {
   const { default: jsPDF } = await import("jspdf");
   const { default: autoTable } = await import("jspdf-autotable");
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
 
-  doc.setFontSize(16);
-  doc.text("Almoxarifado TI: exportação completa", 14, 16);
-  doc.setFontSize(9);
-  doc.text(`Gerado em ${new Date().toLocaleString("pt-BR")}`, 14, 22);
+  // Cabeçalho institucional
+  const pageW = doc.internal.pageSize.getWidth();
+  doc.setFillColor(0, 45, 98);
+  doc.rect(0, 0, pageW, 20, "F");
+  doc.setTextColor(255);
+  doc.setFontSize(8);
+  doc.text("ORCOMA · ALMOXARIFADO TI", 12, 7);
+  doc.setFontSize(15);
+  doc.text(title, 12, 15);
+  doc.setTextColor(60);
+  doc.setFontSize(8.5);
+  // subtitle pode ter várias linhas (separadas por \n): filtros aplicados, indicadores etc.
+  const generated = `Gerado em ${new Date().toLocaleString("pt-BR")}`;
+  const header = [generated, ...(subtitle ? subtitle.split("\n") : [])];
+  header.forEach((line, i) => doc.text(line, 12, 26 + i * 4.5));
 
-  let y = 28;
+  let y = 26 + header.length * 4.5 + 2;
+  if (intro) y = intro(doc, y);
+  doc.setTextColor(0);
   for (const s of sheets) {
     if (y > 170) { doc.addPage(); y = 14; }
     doc.setFontSize(12);
@@ -175,10 +192,21 @@ export async function downloadAlmoxarifadoPdf(sheets: ExportSheet[]) {
       body: s.rows.length ? s.rows.map((r) => r.map((v) => String(v))) : [["Nenhum registro"]],
       styles: { fontSize: 6.5, cellPadding: 1.2, overflow: "linebreak" },
       headStyles: { fillColor: [0, 45, 98], textColor: 255 },
-      margin: { left: 10, right: 10 },
+      margin: { left: 10, right: 10, bottom: 14 },
     });
     y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 12;
   }
 
-  doc.save(`almoxarifado-${stamp()}.pdf`);
+  // Rodapé com data e numeração em todas as páginas
+  const pages = doc.getNumberOfPages();
+  const pageH = doc.internal.pageSize.getHeight();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    doc.setFontSize(7.5);
+    doc.setTextColor(120);
+    doc.text(generated, 12, pageH - 6);
+    doc.text(`Página ${i} de ${pages}`, pageW - 12, pageH - 6, { align: "right" });
+  }
+
+  doc.save(`${filePrefix}-${stamp()}.pdf`);
 }

@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { SidebarStyleMenu } from "@/components/SidebarStyleMenu";
 import { NotificationBell } from "@/components/NotificationBell";
 import { NotificationRealtimeAlert } from "@/hooks/useNotificationRealtimeAlert";
 import { ChatRealtimeAlert } from "@/hooks/useChatRealtimeAlert";
@@ -92,6 +93,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <div className="flex items-center gap-2">
               <NotificationBell />
               <NotificationBell onlyMentions />
+              <SidebarStyleMenu />
               <ThemeToggle />
             </div>
           </header>

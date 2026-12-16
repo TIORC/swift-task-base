@@ -37,6 +37,7 @@ import NotFound from "./pages/NotFound";
 import Reports from "./pages/Reports";
 import ReportsSupport from "./pages/ReportsSupport";
 import ReportsAutomations from "./pages/ReportsAutomations";
+import ReportsInventoryFlow from "./pages/ReportsInventoryFlow";
 import SupportTickets from "./pages/SupportTickets";
 import AutomacoesPage from "./pages/AutomacoesPage";
 import SystemBackupPage from "./pages/SystemBackup";
@@ -225,6 +226,7 @@ const AppRoutes = () => (
     <Route path="/reports" element={<ProtectedTI><RoleGate route="/reports"><Reports /></RoleGate></ProtectedTI>} />
     <Route path="/reports/chamados" element={<ProtectedTI><RoleGate route="/reports/chamados"><ReportsSupport /></RoleGate></ProtectedTI>} />
     <Route path="/reports/automacoes" element={<ProtectedTI><RoleGate route="/reports/automacoes"><ReportsAutomations /></RoleGate></ProtectedTI>} />
+    <Route path="/reports/entradas-saidas" element={<ProtectedTI><RoleGate route="/reports/entradas-saidas"><ReportsInventoryFlow /></RoleGate></ProtectedTI>} />
     <Route path="/support" element={<ProtectedTI><RoleGate route="/support"><SupportTickets /></RoleGate></ProtectedTI>} />
     <Route path="/k7f3q9x2/solicitacoes/acompanhar-minha-solicitacao" element={<SolicitanteGate><TrackMyAutomationRequestsPage /></SolicitanteGate>} />
     <Route path="/k7f3q9x2/solicitacoes" element={<SolicitanteGate><PublicAutomationRequestPage /></SolicitanteGate>} />

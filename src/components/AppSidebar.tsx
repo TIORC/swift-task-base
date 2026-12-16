@@ -1,6 +1,5 @@
 import { LayoutDashboard, Columns3, ListTodo, LogOut, Zap, Trophy, Target, GitBranch, Gauge, ShieldCheck, BarChart3, Headset, Bot, Loader2, ArrowLeftRight, Brain, Package, Repeat, DatabaseBackup } from "lucide-react";
 import { Fragment } from "react";
-import { useTheme } from "next-themes";
 import { NavLink } from "@/components/NavLink";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useUserSystems } from "@/hooks/useUserSystems";
@@ -30,8 +29,8 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { UserXPBadge } from "@/components/UserXPBadge";
-import logoOrcomaLight from "@/assets/logo-orcoma-light.png";
 import logoOrcomaDark from "@/assets/logo-orcoma-dark.png";
+import { SidebarBackground } from "@/components/sidebar-themes/SidebarBackground";
 import type { RoleProfile } from "@/hooks/useUserRole";
 
 const allNavItems = [
@@ -48,6 +47,7 @@ const allNavItems = [
   { title: "Relatórios Gerais", url: "/reports", icon: BarChart3, section: "Relatórios", profiles: ["admin", "gestor", "lider", "membro"] as RoleProfile[] },
   { title: "Chamados", url: "/reports/chamados", icon: Headset, profiles: ["admin", "gestor", "lider", "membro"] as RoleProfile[] },
   { title: "Automações/Sistemas", url: "/reports/automacoes", icon: Bot, profiles: ["admin", "gestor", "lider", "membro"] as RoleProfile[] },
+  { title: "Entradas/Saídas", url: "/reports/entradas-saidas", icon: ArrowLeftRight, profiles: ["admin", "gestor", "lider", "membro"] as RoleProfile[] },
   { title: "Ranking", url: "/ranking", icon: Trophy, section: "Gamificação", profiles: ["admin", "gestor", "lider"] as RoleProfile[] },
   { title: "Administração", url: "/admin", icon: ShieldCheck, section: "Administração", profiles: ["admin"] as RoleProfile[] },
   // Visível apenas para o responsável pelo sistema (timaracas@orcoma.com.br).
@@ -70,8 +70,8 @@ export function AppSidebar() {
   const { user, signOut } = useAuth();
   const { profile, canAccess, loading: roleLoading } = useUserRole();
   const { isMenuEnabled, loading: menuLoading } = useMyMenuAccess();
-  const { resolvedTheme } = useTheme();
-  const currentLogo = resolvedTheme === "dark" ? logoOrcomaDark : logoOrcomaLight;
+  // A sidebar é escura nos dois temas (azul no claro), então a logo é sempre a versão para fundo escuro.
+  const currentLogo = logoOrcomaDark;
 
   // "/" e "/reports" só ficam ativos na própria página, para não acender junto com "/reports/chamados".
   const isActive = (path: string) =>
@@ -98,26 +98,27 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="shrink-0 px-4 py-5">
+      <SidebarBackground />
+      <SidebarHeader className="relative z-10 shrink-0 px-4 py-5">
         <div className="flex items-center gap-2.5">
           <img src={currentLogo} alt="Orcoma" className="h-8 w-8 shrink-0 rounded-lg object-contain" />
           {!collapsed && (
-            <span className="text-lg font-bold text-foreground dark:text-white tracking-tight">Orcoma TI</span>
+            <span className="text-lg font-bold text-white tracking-tight">Orcoma TI</span>
           )}
         </div>
       </SidebarHeader>
 
       <Separator className="bg-sidebar-border" />
 
-      <SidebarContent className="px-2 scrollbar-azul">
+      <SidebarContent className="relative z-10 px-2 scrollbar-azul">
         <SidebarGroup>
-          <SidebarGroupLabel className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold px-3 mb-1">
+          <SidebarGroupLabel className="text-[10px] uppercase tracking-widest text-sidebar-foreground/70 font-semibold px-3 mb-1">
             {groupLabel}
           </SidebarGroupLabel>
           <SidebarGroupContent>
             {roleLoading || menuLoading ? (
               <div className="flex items-center justify-center py-6">
-                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                <Loader2 className="h-4 w-4 animate-spin text-sidebar-foreground/70" />
               </div>
             ) : (
               <SidebarMenu>
@@ -129,7 +130,7 @@ export function AppSidebar() {
                     <Fragment key={item.title}>
                     {novaSecao && !collapsed && (
                       <SidebarMenuItem>
-                        <p className="px-3 pb-1 pt-3 text-[10px] uppercase tracking-widest text-muted-foreground font-semibold">
+                        <p className="px-3 pb-1 pt-3 text-[10px] uppercase tracking-widest text-sidebar-foreground/70 font-semibold">
                           {item.section}
                         </p>
                       </SidebarMenuItem>
@@ -142,15 +143,15 @@ export function AppSidebar() {
                           {...(item.url === "/almoxarifado" ? { target: "_blank", rel: "noreferrer" } : {})}
                           className={cn(
                             "rounded-lg transition-all duration-150 hover:bg-sidebar-accent",
-                            item.danger && "font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10",
+                            item.danger && "font-semibold text-red-300 hover:bg-red-500/10",
                           )}
                           activeClassName={cn(
                             item.danger
-                              ? "bg-red-500/10 text-red-600 dark:text-red-400 font-semibold"
+                              ? "bg-red-500/10 text-red-300 font-semibold"
                               : "bg-sidebar-accent text-sidebar-accent-foreground font-medium",
                           )}
                         >
-                          <item.icon className={cn("h-4 w-4", item.danger && "text-red-600 dark:text-red-400")} />
+                          <item.icon className={cn("h-4 w-4", item.danger && "text-red-300")} />
                           {!collapsed && <span className="text-sm">{item.title}</span>}
                         </NavLink>
                       </SidebarMenuButton>
@@ -175,14 +176,14 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="shrink-0">
+      <SidebarFooter className="relative z-10 shrink-0">
         <Separator className="bg-sidebar-border" />
         {systems.length > 1 && (
           <div className="px-2 pt-2">
             <Button
               variant="ghost"
               size="sm"
-              className="w-full justify-start gap-2 text-muted-foreground hover:text-foreground"
+              className="w-full justify-start gap-2 text-sidebar-foreground/70 hover:bg-white/40"
               onClick={() => navigate("/select-system")}
             >
               <ArrowLeftRight className="h-4 w-4" />
@@ -192,23 +193,23 @@ export function AppSidebar() {
         )}
         <div className="flex items-center gap-3 p-3">
           <Avatar className="h-8 w-8 shrink-0">
-            <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+            <AvatarFallback className="bg-white/40 text-xs font-semibold font-semibold">
               {initials}
             </AvatarFallback>
           </Avatar>
           {!collapsed && (
             <div className="flex-1 min-w-0">
-              <p className="truncate text-sm font-medium text-foreground dark:text-white">
+              <p className="truncate text-sm font-medium text-white">
                 {user?.user_metadata?.full_name || user?.email}
               </p>
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{profileLabel}</p>
+              <p className="text-[10px] text-sidebar-foreground/70 uppercase tracking-wider">{profileLabel}</p>
               {(profile === "membro" || profile === "lider") && <UserXPBadge />}
             </div>
           )}
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive transition-colors"
+            className="h-8 w-8 shrink-0 text-sidebar-foreground/70 hover:bg-white/40 transition-colors"
             onClick={signOut}
             title="Sair"
           >
