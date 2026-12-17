@@ -3,22 +3,22 @@ import type { CSSProperties } from "react";
 // Tema verde usado nos modais de tarefas do Social (Nova tarefa e detalhes).
 // As variáveis são sobrescritas só no escopo do modal; os componentes do shadcn já usam esses tokens.
 export const SM_GREEN_DIALOG_STYLE = {
-  "--background": "142 64% 28%",
+  "--background": "142 64% 10%",
   "--foreground": "0 0% 100%",
-  "--card": "142 64% 28%",
+  "--card": "142 64% 10%",
   "--card-foreground": "0 0% 100%",
-  "--popover": "142 64% 26%",
+  "--popover": "142 64% 9%",
   "--popover-foreground": "0 0% 100%",
   "--primary": "0 0% 100%",
-  "--primary-foreground": "142 64% 22%",
-  "--secondary": "142 56% 36%",
+  "--primary-foreground": "142 64% 8%",
+  "--secondary": "142 56% 17%",
   "--secondary-foreground": "0 0% 100%",
-  "--muted": "142 56% 22%",
+  "--muted": "142 56% 8%",
   "--muted-foreground": "0 0% 92%",
-  "--accent": "142 56% 36%",
+  "--accent": "142 56% 17%",
   "--accent-foreground": "0 0% 100%",
-  "--border": "142 55% 42%",
-  "--input": "142 60% 20%",
+  "--border": "142 55% 22%",
+  "--input": "142 60% 7%",
   "--ring": "0 0% 100%",
 } as CSSProperties;
 
