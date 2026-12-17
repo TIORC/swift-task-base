@@ -284,6 +284,7 @@ function RequestCard({ r, canDecide }: { r: PurchaseRequest; canDecide: boolean 
             </p>
             {r.decided_email && <p>E-mail: {r.decided_email}</p>}
             {r.decided_ip && <p>IP da máquina: {r.decided_ip}</p>}
+            {r.decided_device && <p>Dispositivo: {r.decided_device}</p>}
             {r.status === "rejected" && r.decision_note && <p>Motivo: {r.decision_note}</p>}
           </div>
         )}

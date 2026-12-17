@@ -26,6 +26,41 @@ function clientIp(req: Request) {
   return fwd || req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || null;
 }
 
+type Hints = { model?: string; platform?: string; platformVersion?: string; screen?: string };
+
+// Texto amigável do dispositivo. O User-Agent vem do servidor (confiável); modelo e versão do SO vêm do
+// navegador (Client Hints, só Chrome/Edge) e a tela vem da página — são informativos, não prova.
+function describeDevice(ua: string, h: Hints) {
+  const clean = (v?: string) => (typeof v === "string" ? v.replace(/[^\w .,+()\-/×x@]/g, "").slice(0, 60) : "");
+  let os = "Sistema desconhecido";
+  let kind = "Computador";
+  if (/iPhone/.test(ua)) { os = "iOS"; kind = "iPhone"; }
+  else if (/iPad/.test(ua)) { os = "iPadOS"; kind = "iPad"; }
+  else if (/Android/.test(ua)) { os = "Android"; kind = /Mobile/.test(ua) ? "Celular Android" : "Tablet Android"; }
+  else if (/Windows NT/.test(ua)) os = "Windows";
+  else if (/Mac OS X|Macintosh/.test(ua)) os = "macOS";
+  else if (/CrOS/.test(ua)) os = "ChromeOS";
+  else if (/Linux/.test(ua)) os = "Linux";
+
+  const iosVer = ua.match(/OS (\d+)[_.](\d+)/);
+  const andVer = ua.match(/Android (\d+(?:\.\d+)*)/);
+  let ver = os === "iOS" || os === "iPadOS" ? (iosVer ? `${iosVer[1]}.${iosVer[2]}` : "") : os === "Android" ? (andVer?.[1] ?? "") : "";
+  const hintVer = clean(h.platformVersion);
+  // No Windows, a versão do SO só aparece nos Client Hints (13+ = Windows 11).
+  if (os === "Windows" && hintVer) ver = parseInt(hintVer) >= 13 ? "11" : "10";
+  else if (hintVer && !ver) ver = hintVer;
+
+  const browser = /EdgA?\/|Edg\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /SamsungBrowser/.test(ua) ? "Samsung Internet"
+    : /Firefox|FxiOS/.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "navegador";
+
+  const model = clean(h.model);
+  const parts = [model ? `${kind === "Celular Android" || kind === "Tablet Android" ? "" : ""}${model}` : kind];
+  parts[0] = model || kind;
+  const sistema = `${os}${ver ? " " + ver : ""}`;
+  const screen = clean(h.screen);
+  return `${parts[0]} · ${sistema} · ${browser}${screen ? ` · tela ${screen}` : ""}`;
+}
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
@@ -171,6 +206,8 @@ Deno.serve(async (req) => {
         status: decision, decision_note: note || null, decided_via: "email",
         decided_email: r.approver_email ?? Deno.env.get("COMPRAS_APPROVER_EMAIL") ?? "gabriel.anacleto@orcoma.com.br",
         decided_ip: clientIp(req),
+        decided_user_agent: (req.headers.get("user-agent") ?? "").slice(0, 500) || null,
+        decided_device: describeDevice(req.headers.get("user-agent") ?? "", (typeof body.device === "object" && body.device ? body.device : {}) as Hints),
         decision_token_hash: null, decision_token_expires_at: null,
       }).eq("id", r.id).eq("status", "pending").select("id").maybeSingle();
       if (error) throw error;

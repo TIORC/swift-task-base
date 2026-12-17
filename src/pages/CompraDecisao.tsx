@@ -12,6 +12,19 @@ type Summary = {
   functionality: string | null; description: string | null; risks: string | null; requester: string; created_at: string; status: string;
 };
 
+// Informações do aparelho que o navegador permite informar (modelo só em Chrome/Edge no Android; iPhone não informa o modelo).
+async function deviceHints() {
+  const hints: { model?: string; platform?: string; platformVersion?: string; screen?: string } = {
+    screen: `${window.screen.width}×${window.screen.height} @${window.devicePixelRatio}x`,
+  };
+  try {
+    const uad = (navigator as unknown as { userAgentData?: { getHighEntropyValues: (k: string[]) => Promise<Record<string, string>> } }).userAgentData;
+    const v = await uad?.getHighEntropyValues(["model", "platformVersion", "platform"]);
+    if (v) { hints.model = v.model || undefined; hints.platform = v.platform; hints.platformVersion = v.platformVersion; }
+  } catch { /* navegador sem suporte */ }
+  return hints;
+}
+
 const brl = (v: number) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 async function call(body: Record<string, unknown>) {
@@ -46,7 +59,7 @@ export default function CompraDecisao() {
 
   const decide = async (decision: "approved" | "rejected") => {
     setBusy(true);
-    const r = await call({ action: "decide", token, decision, note });
+    const r = await call({ action: "decide", token, decision, note, device: await deviceHints() });
     setBusy(false);
     if (r.ok) setDone(decision);
     else setError(r.error ?? "Erro ao registrar a decisão.");

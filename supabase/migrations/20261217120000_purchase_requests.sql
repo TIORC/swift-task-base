@@ -53,6 +53,9 @@ ALTER TABLE public.purchase_requests ADD COLUMN IF NOT EXISTS decided_via text; 
 ALTER TABLE public.purchase_requests ADD COLUMN IF NOT EXISTS approver_email text;
 ALTER TABLE public.purchase_requests ADD COLUMN IF NOT EXISTS decided_email text;
 ALTER TABLE public.purchase_requests ADD COLUMN IF NOT EXISTS decided_ip text;
+-- Dispositivo de quem decidiu: texto amigável (SO, navegador, modelo quando o navegador informa) e User-Agent bruto.
+ALTER TABLE public.purchase_requests ADD COLUMN IF NOT EXISTS decided_device text;
+ALTER TABLE public.purchase_requests ADD COLUMN IF NOT EXISTS decided_user_agent text;
 
 CREATE INDEX IF NOT EXISTS purchase_requests_created_idx ON public.purchase_requests(created_at DESC);
 
@@ -123,6 +126,8 @@ BEGIN
     NEW.approver_email := NULL;
     NEW.decided_email := NULL;
     NEW.decided_ip := NULL;
+    NEW.decided_device := NULL;
+    NEW.decided_user_agent := NULL;
   END IF;
   NEW.total_amount := coalesce((
     SELECT sum(greatest(coalesce((i->>'quantity')::numeric, 1), 0) * greatest(coalesce((i->>'unit_price')::numeric, 0), 0))
@@ -135,6 +140,8 @@ BEGIN
       NEW.decided_via := NULL;
       NEW.decided_email := NULL;
       NEW.decided_ip := NULL;
+      NEW.decided_device := NULL;
+      NEW.decided_user_agent := NULL;
     ELSE
       NEW.decided_by := auth.uid();
       NEW.decided_at := now();
@@ -145,6 +152,8 @@ BEGIN
         NEW.decided_email := lower(coalesce(auth.jwt() ->> 'email', ''));
         NEW.decided_ip := nullif(trim(split_part(coalesce(
           nullif(current_setting('request.headers', true), '')::json ->> 'x-forwarded-for', ''), ',', 1)), '');
+        NEW.decided_device := NULL;
+        NEW.decided_user_agent := left(nullif(current_setting('request.headers', true), '')::json ->> 'user-agent', 500);
       END IF;
     END IF;
   END IF;

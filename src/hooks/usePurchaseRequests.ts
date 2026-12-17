@@ -40,6 +40,7 @@ export type PurchaseRequest = {
   decided_at: string | null;
   decided_email: string | null;
   decided_ip: string | null;
+  decided_device: string | null;
   decided_via: "email" | "sistema" | null;
   created_at: string;
 };
