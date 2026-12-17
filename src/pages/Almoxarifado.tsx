@@ -30,7 +30,7 @@ import {
   useSaveEntryBatch, useSaveExitBatch, useUpdateItem, useUpdateAsset, useUpdateMovement,
 } from "@/hooks/useInventory";
 import { ItemFormDialog } from "@/components/almoxarifado/ItemFormDialog";
-import { buildAlmoxarifadoSheets, downloadAlmoxarifadoExcel, downloadAlmoxarifadoPdf } from "@/lib/almoxarifado-export";
+import { buildAlmoxarifadoSheets, downloadAlmoxarifadoExcel, downloadAlmoxarifadoPdf, downloadAtivosExcel, downloadAtivosPdf, type AtivosExportRow } from "@/lib/almoxarifado-export";
 import { ColumnFilter } from "@/components/almoxarifado/ColumnFilter";
 import { type OldAsset } from "@/data/ativos-antigos";
 import { ContainerPanel } from "@/components/almoxarifado/ContainerPanel";
@@ -1793,6 +1793,28 @@ function AtivosPanel({ assets, items, locations, categories, collaborators, move
     || collabName(a.collaborator_id).localeCompare(collabName(b.collaborator_id), "pt-BR", { sensitivity: "base" })
     || (a.patrimony_number ?? "").localeCompare(b.patrimony_number ?? "", "pt-BR", { numeric: true }),
   );
+  // Exporta todas as linhas filtradas (não só a página) com as mesmas colunas da tela.
+  const exportAtivos = (kind: "excel" | "pdf") => {
+    const headers = ATIVO_COLUMNS.map((c) => ATIVO_COLUMN_LABELS[c]);
+    const data: AtivosExportRow[] = rows.map((a) => ({
+      cells: ATIVO_COLUMNS.map((c) => {
+        if (c === "historico") {
+          const h = historyOf(a.id);
+          if (h.length === 0) return "Sem movimentações";
+          const lines = h.slice(0, 3).map((m) => `${new Date(m.occurred_at).toLocaleDateString("pt-BR")} · ${MOV_LABELS[m.type]}`);
+          if (h.length > 3) lines.push(`+${h.length - 3} anteriores`);
+          return lines.join("\n");
+        }
+        return ativoValue(c, a);
+      }),
+      valor: a.value ?? 0,
+      status: a.status,
+    }));
+    const statusCol = ATIVO_COLUMNS.indexOf("status");
+    const valorCol = ATIVO_COLUMNS.indexOf("valor");
+    if (kind === "excel") downloadAtivosExcel(headers, data, statusCol, valorCol);
+    else void downloadAtivosPdf(headers, data, statusCol, valorCol).catch(() => toast.error("Não foi possível gerar o PDF"));
+  };
   const totalPages = Math.max(1, Math.ceil(rows.length / ATIVOS_PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const pageRows = rows.slice((currentPage - 1) * ATIVOS_PAGE_SIZE, currentPage * ATIVOS_PAGE_SIZE);
@@ -1818,6 +1840,12 @@ function AtivosPanel({ assets, items, locations, categories, collaborators, move
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">{rows.length} ativo(s)</p>
         <div className="flex gap-2">
+          <Button size="sm" variant="outline" disabled={rows.length === 0} onClick={() => exportAtivos("excel")}>
+            <Download className="mr-2 h-4 w-4" /> Exportar Excel
+          </Button>
+          <Button size="sm" variant="outline" disabled={rows.length === 0} onClick={() => exportAtivos("pdf")}>
+            <Download className="mr-2 h-4 w-4" /> Exportar PDF
+          </Button>
           {canWrite && (
             <>
               <Button size="sm" variant="outline" onClick={() => setBulkOpen((v) => !v)}>

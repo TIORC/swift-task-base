@@ -210,3 +210,117 @@ export async function downloadAlmoxarifadoPdf(
 
   doc.save(`${filePrefix}-${stamp()}.pdf`);
 }
+
+// ---------------------------------------------------------------------------
+// Aba Ativos: mesma aparência da tabela da tela (cabeçalho azul, linhas com borda, status colorido).
+// ---------------------------------------------------------------------------
+
+export interface AtivosExportRow {
+  cells: string[]; // um texto por coluna, na ordem de `headers`
+  valor: number; // valor numérico (a coluna "Valor (R$)" sai como número no Excel)
+  status: string; // chave: available | in_use | damaged | discarded | maintenance
+}
+
+const ATIVOS_NAVY = "#002D62";
+// Cores dos selos de status (mesmas do StatusTag da tela): [fundo, texto].
+const ATIVOS_STATUS_COLORS: Record<string, [string, string]> = {
+  in_use: ["#2563EB", "#FFFFFF"],
+  available: ["#D1F5E3", "#000000"],
+  damaged: ["#991B1B", "#FFFFFF"],
+  discarded: ["#E5E7EB", "#000000"],
+  maintenance: ["#FDEFC7", "#000000"],
+};
+const currencyBR = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/** Excel (.xls XML 2003) da aba Ativos, com cabeçalho azul, bordas e status colorido. */
+export function downloadAtivosExcel(headers: string[], rows: AtivosExportRow[], statusCol: number, valorCol: number) {
+  const b = `<Borders>${["Left", "Right", "Top", "Bottom"].map((p) => `<Border ss:Position="${p}" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#000000"/>`).join("")}</Borders>`;
+  const align = `<Alignment ss:Vertical="Center" ss:WrapText="1"/>`;
+  const styles = `<Styles>
+<Style ss:ID="h"><Alignment ss:Vertical="Center"/>${b}<Font ss:Bold="1" ss:Color="#FFFFFF" ss:Size="11"/><Interior ss:Color="${ATIVOS_NAVY}" ss:Pattern="Solid"/></Style>
+<Style ss:ID="c">${align}${b}</Style>
+<Style ss:ID="v">${align}${b}<NumberFormat ss:Format="&quot;R$&quot;\\ #,##0.00"/></Style>
+${Object.entries(ATIVOS_STATUS_COLORS).map(([k, [bg, fg]]) =>
+    `<Style ss:ID="s_${k}"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/>${b}<Font ss:Bold="1" ss:Color="${fg}"/><Interior ss:Color="${bg}" ss:Pattern="Solid"/></Style>`).join("\n")}
+</Styles>`;
+  const widths = headers.map((h) => (/Descrição|Observação|Histórico/.test(h) ? 220 : /Valor|Patrimônio|Status|Unidade/.test(h) ? 90 : 150));
+  const cols = widths.map((w) => `<Column ss:Width="${w}"/>`).join("");
+  const head = `<Row ss:Height="26">${headers.map((h) => `<Cell ss:StyleID="h"><Data ss:Type="String">${xmlEscape(h)}</Data></Cell>`).join("")}</Row>`;
+  const body = rows.map((r) => `<Row ss:Height="22">${r.cells.map((t, i) => {
+    if (i === valorCol) return `<Cell ss:StyleID="v"><Data ss:Type="Number">${Number.isFinite(r.valor) ? r.valor : 0}</Data></Cell>`;
+    const style = i === statusCol && ATIVOS_STATUS_COLORS[r.status] ? `s_${r.status}` : "c";
+    return `<Cell ss:StyleID="${style}"><Data ss:Type="String">${xmlEscape(t)}</Data></Cell>`;
+  }).join("")}</Row>`).join("");
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet" xmlns:x="urn:schemas-microsoft-com:office:excel">
+${styles}
+<Worksheet ss:Name="Ativos"><Table>${cols}${head}${body}</Table>
+<WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><FrozenNoSplit/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane><ActivePane>2</ActivePane></WorksheetOptions>
+<AutoFilter x:Range="R1C1:R${rows.length + 1}C${headers.length}" xmlns="urn:schemas-microsoft-com:office:excel"/>
+</Worksheet>
+</Workbook>`;
+  saveBlob(new Blob([xml], { type: "application/vnd.ms-excel;charset=utf-8" }), `ativos-${stamp()}.xls`);
+}
+
+const hexToRgb = (h: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
+
+/** PDF em paisagem da aba Ativos, com cabeçalho azul, linhas com borda e selo de status colorido. */
+export async function downloadAtivosPdf(headers: string[], rows: AtivosExportRow[], statusCol: number, valorCol: number, subtitle = "") {
+  const { default: jsPDF } = await import("jspdf");
+  const { default: autoTable } = await import("jspdf-autotable");
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const generated = `Gerado em ${new Date().toLocaleString("pt-BR")}`;
+
+  doc.setFillColor(...hexToRgb(ATIVOS_NAVY));
+  doc.rect(0, 0, pageW, 20, "F");
+  doc.setTextColor(255);
+  doc.setFontSize(8);
+  doc.text("ORCOMA · ALMOXARIFADO TI", 12, 7);
+  doc.setFontSize(15);
+  doc.text("Ativos", 12, 15);
+  doc.setTextColor(60);
+  doc.setFontSize(8.5);
+  doc.text(`${rows.length} ativo(s)${subtitle ? ` · ${subtitle}` : ""}`, 12, 26);
+
+  const colStyles: Record<number, { cellWidth: number }> = {};
+  headers.forEach((h, i) => {
+    if (/Valor/.test(h)) colStyles[i] = { cellWidth: 20 };
+    else if (/Status|Unidade/.test(h)) colStyles[i] = { cellWidth: 19 };
+    else if (/Patrimônio/.test(h)) colStyles[i] = { cellWidth: 20 };
+  });
+
+  autoTable(doc, {
+    startY: 30,
+    head: [headers],
+    body: rows.length ? rows.map((r) => r.cells.map((t, i) => (i === valorCol ? currencyBR(r.valor) : t))) : [["Nenhum ativo"]],
+    theme: "grid",
+    styles: { fontSize: 6.8, cellPadding: 1.6, overflow: "linebreak", valign: "middle", lineColor: [0, 0, 0], lineWidth: 0.15, textColor: 0 },
+    headStyles: { fillColor: hexToRgb(ATIVOS_NAVY), textColor: 255, fontStyle: "bold", lineColor: [0, 0, 0], lineWidth: 0.15 },
+    columnStyles: colStyles,
+    margin: { left: 8, right: 8, bottom: 14 },
+    didParseCell: (data) => {
+      if (data.section === "body" && data.column.index === statusCol) {
+        const colors = ATIVOS_STATUS_COLORS[rows[data.row.index]?.status];
+        if (colors) {
+          data.cell.styles.fillColor = hexToRgb(colors[0]);
+          data.cell.styles.textColor = hexToRgb(colors[1]);
+          data.cell.styles.fontStyle = "bold";
+          data.cell.styles.halign = "center";
+        }
+      }
+    },
+  });
+
+  const pages = doc.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    doc.setFontSize(7.5);
+    doc.setTextColor(120);
+    doc.text(generated, 12, pageH - 6);
+    doc.text(`Página ${i} de ${pages}`, pageW - 12, pageH - 6, { align: "right" });
+  }
+  doc.save(`ativos-${stamp()}.pdf`);
+}
