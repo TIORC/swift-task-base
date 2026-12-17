@@ -2218,8 +2218,10 @@ export type Database = {
           created_at: string
           decided_at: string | null
           decided_by: string | null
+          decided_device: string | null
           decided_email: string | null
           decided_ip: string | null
+          decided_user_agent: string | null
           decided_via: string | null
           decision_note: string | null
           decision_token_expires_at: string | null
@@ -2244,8 +2246,10 @@ export type Database = {
           created_at?: string
           decided_at?: string | null
           decided_by?: string | null
+          decided_device?: string | null
           decided_email?: string | null
           decided_ip?: string | null
+          decided_user_agent?: string | null
           decided_via?: string | null
           decision_note?: string | null
           decision_token_expires_at?: string | null
@@ -2269,8 +2273,10 @@ export type Database = {
           created_at?: string
           decided_at?: string | null
           decided_by?: string | null
+          decided_device?: string | null
           decided_email?: string | null
           decided_ip?: string | null
+          decided_user_agent?: string | null
           decided_via?: string | null
           decision_note?: string | null
           decision_token_expires_at?: string | null
