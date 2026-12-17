@@ -34,3 +34,9 @@
 - [x] Correção do prazo que voltava um dia
 - [x] Relatórios por colaborador, cliente e natureza com horas
 - [x] Remoção dos módulos Kanban de Conteúdo e Campanhas
+
+## Ativação dos e-mails de Compras
+- [x] Configurar os quatro segredos e atualizar Compras preservando campos antigos.
+- [x] Aplicar a alteração de ativos; etapas de tarefas já existem.
+- [x] Publicar compras-email; token inválido recusado e página de decisão verificada sem login na prévia e no domínio publicado.
+- [ ] Confirmar envio real e aprovação — depende de pedido registrado pelo solicitante autorizado.
