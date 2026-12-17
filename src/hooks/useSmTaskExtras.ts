@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 const sb = supabase as any;
 
 /** Só estes usuários veem as tarefas de toda a equipe no M7; os demais veem só as próprias. */
-export const SM_TEAM_VIEWER_EMAILS = ["timaracas@orcoma.com.br", "patrick.leite@orcoma.com.br"];
+export const SM_TEAM_VIEWER_EMAILS = ["timaracas@orcoma.com.br", "patrick.leite@orcoma.com.br", "patrick@m7agencia.com.br"];
 
 export function canViewSmTeamTasks(email: string | null | undefined): boolean {
   return SM_TEAM_VIEWER_EMAILS.includes((email ?? "").trim().toLowerCase());
