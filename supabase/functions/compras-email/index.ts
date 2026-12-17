@@ -92,7 +92,7 @@ function section(label: string, text: string | null) {
 
 function buildEmail(
   r: Req, requesterName: string, acceptUrl: string | null, rejectUrl: string | null, storageBase: string,
-  approved?: { by: string; at: string; ip: string | null },
+  approved?: { by: string; at: string; device: string },
 ) {
   const cat = r.category === "maior" ? "Pedido maior" : r.category === "menor" ? "Pedido menor" : "Pedido avulso";
   const catColor = r.category === "maior" ? "#dc2626" : r.category === "menor" ? "#059669" : "#6b7280";
@@ -112,7 +112,7 @@ function buildEmail(
 <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb">
   <tr><td style="background:#0b2a6b;padding:22px 28px"><div style="color:#93c5fd;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700">Orcoma TI · Compras</div>
     <div style="color:#ffffff;font-size:22px;font-weight:700;margin-top:4px">${approved ? "Pedido de compra aprovado" : "Nova solicitação de compra"}</div></td></tr>
-  ${approved ? `<tr><td style="background:#dcfce7;padding:14px 28px;border-bottom:1px solid #bbf7d0"><span style="font-size:15px;font-weight:700;color:#166534">✔ Pedido aprovado</span><span style="font-size:13px;color:#166534"> por ${esc(approved.by)} em ${esc(approved.at)}${approved.ip ? ` (IP ${esc(approved.ip)})` : ""}. Pode seguir com a compra.</span></td></tr>` : ""}
+  ${approved ? `<tr><td style="background:#dcfce7;padding:14px 28px;border-bottom:1px solid #bbf7d0"><span style="font-size:15px;font-weight:700;color:#166534">✔ Pedido aprovado</span><span style="font-size:13px;color:#166534"> por ${esc(approved.by)} em ${esc(approved.at)}. Pode seguir com a compra.</span><div style="font-size:13px;color:#166534;margin-top:6px"><strong>Dispositivo:</strong> ${esc(approved.device)}</div></td></tr>` : ""}
   <tr><td style="padding:24px 28px 8px"><span style="display:inline-block;background:${catColor};color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px">${cat}</span>
     <div style="font-size:20px;font-weight:700;color:#111827;margin-top:10px">${esc(r.title)}</div>
     <div style="font-size:13px;color:#6b7280;margin-top:4px">Solicitado por <strong style="color:#374151">${esc(requesterName)}</strong> em ${esc(date)}${r.supplier ? ` · Fornecedor: <strong style="color:#374151">${esc(r.supplier)}</strong>` : ""}</div></td></tr>
@@ -144,13 +144,13 @@ function publicSummary(r: Req, requesterName: string) {
   };
 }
 
-async function forwardApproved(r: Req, requesterName: string, supabaseUrl: string, ip: string | null, by: string) {
+async function forwardApproved(r: Req, requesterName: string, supabaseUrl: string, device: string, by: string) {
   const resendKey = Deno.env.get("RESEND_API_KEY");
   if (!resendKey) throw new Error("RESEND_API_KEY ausente");
   const to = (Deno.env.get("COMPRAS_FORWARD_EMAILS") ?? "angel.kauan@orcoma.com.br,welder@orcoma.com.br")
     .split(",").map((e) => e.trim()).filter(Boolean);
   const at = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
-  const html = buildEmail(r, requesterName, null, null, `${supabaseUrl}/storage/v1/object/public/task-attachments`, { by, at, ip });
+  const html = buildEmail(r, requesterName, null, null, `${supabaseUrl}/storage/v1/object/public/task-attachments`, { by, at, device });
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
@@ -201,13 +201,18 @@ Deno.serve(async (req) => {
       const note = typeof body.note === "string" ? body.note.trim().slice(0, 2000) : "";
       if (decision === "rejected" && !note) return json({ error: "Informe a justificativa da recusa." }, 400);
 
+      const device = describeDevice(
+        req.headers.get("user-agent") ?? "",
+        (typeof body.device === "object" && body.device ? body.device : {}) as Hints,
+      );
+
       // Condição status=pending + hash evita decisão dupla em cliques simultâneos.
       const { data: upd, error } = await admin.from("purchase_requests").update({
         status: decision, decision_note: note || null, decided_via: "email",
         decided_email: r.approver_email ?? Deno.env.get("COMPRAS_APPROVER_EMAIL") ?? "gabriel.anacleto@orcoma.com.br",
         decided_ip: clientIp(req),
         decided_user_agent: (req.headers.get("user-agent") ?? "").slice(0, 500) || null,
-        decided_device: describeDevice(req.headers.get("user-agent") ?? "", (typeof body.device === "object" && body.device ? body.device : {}) as Hints),
+        decided_device: device,
         decision_token_hash: null, decision_token_expires_at: null,
       }).eq("id", r.id).eq("status", "pending").select("id").maybeSingle();
       if (error) throw error;
@@ -216,7 +221,7 @@ Deno.serve(async (req) => {
       // Aprovado: reenvia o pedido para quem vai executar a compra. Falha aqui não desfaz a decisão.
       if (decision === "approved") {
         try {
-          await forwardApproved(r, await nameOf(r.requested_by), supabaseUrl, clientIp(req), r.approver_email ?? Deno.env.get("COMPRAS_APPROVER_EMAIL") ?? "gabriel.anacleto@orcoma.com.br");
+          await forwardApproved(r, await nameOf(r.requested_by), supabaseUrl, device, r.approver_email ?? Deno.env.get("COMPRAS_APPROVER_EMAIL") ?? "gabriel.anacleto@orcoma.com.br");
         } catch (e) {
           console.error("Falha ao encaminhar pedido aprovado", e);
         }
