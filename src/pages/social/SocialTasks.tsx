@@ -118,8 +118,14 @@ export default function SocialTasks() {
   const [priorityFilter, setPriorityFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState<Date | undefined>();
   const [dateTo, setDateTo] = useState<Date | undefined>();
-  const [assigneeFilter, setAssigneeFilter] = useState<string>("all");
+  const [assigneeChoice, setAssigneeChoice] = useState<string | null>(null);
   const canViewTeam = canViewSmTeamTasks(user?.email);
+  // Patrick (login M7) abre por padrão no perfil "Patrick Leite", dono das tarefas dele; pode trocar para a equipe toda.
+  const defaultAssignee = (user?.email ?? "").trim().toLowerCase() === "patrick@m7agencia.com.br"
+    ? (assignableProfiles?.find(p => (p.full_name ?? "").trim().toLowerCase() === "patrick leite")?.id ?? "all")
+    : "all";
+  const assigneeFilter = assigneeChoice ?? defaultAssignee;
+  const setAssigneeFilter = setAssigneeChoice;
   // Sem permissão de equipe, o filtro fica sempre em "Minhas tarefas".
   const effectiveAssigneeFilter = canViewTeam ? assigneeFilter : "mine";
   const [clientFilter, setClientFilter] = useState<string>("all");
