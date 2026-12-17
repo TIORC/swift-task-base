@@ -1243,6 +1243,7 @@ export type Database = {
           collaborator_id: string | null
           created_at: string
           department: string | null
+          unit: string
           id: string
           invoice_number: string | null
           item_id: string
@@ -1262,6 +1263,7 @@ export type Database = {
           collaborator_id?: string | null
           created_at?: string
           department?: string | null
+          unit?: string
           id?: string
           invoice_number?: string | null
           item_id: string
@@ -1280,6 +1282,7 @@ export type Database = {
           collaborator_id?: string | null
           created_at?: string
           department?: string | null
+          unit?: string
           id?: string
           invoice_number?: string | null
           item_id?: string

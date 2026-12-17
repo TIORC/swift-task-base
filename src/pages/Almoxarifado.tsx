@@ -1730,17 +1730,17 @@ function Kpi({ icon, label, value, accent }: { icon?: React.ReactNode; label: st
 }
 
 // Aba Ativos: uma linha por patrimônio, com item, categoria, descrição e histórico.
-type AtivoCol = "ativo" | "categoria" | "patrimonio" | "valor" | "status" | "descricao" | "departamento" | "colaborador" | "historico" | "observacao";
-const ATIVO_COLUMNS: AtivoCol[] = ["ativo", "categoria", "patrimonio", "valor", "status", "descricao", "departamento", "colaborador", "historico", "observacao"];
+type AtivoCol = "ativo" | "categoria" | "patrimonio" | "valor" | "status" | "descricao" | "departamento" | "unidade" | "colaborador" | "historico" | "observacao";
+const ATIVO_COLUMNS: AtivoCol[] = ["ativo", "categoria", "patrimonio", "valor", "status", "descricao", "departamento", "unidade", "colaborador", "historico", "observacao"];
 const ATIVO_COLUMN_LABELS: Record<AtivoCol, string> = {
   ativo: "Ativos", categoria: "Categoria", patrimonio: "Patrimônio", valor: "Valor (R$)", status: "Status", descricao: "Descrição",
-  departamento: "Departamento", colaborador: "Colaborador Responsável", historico: "Histórico", observacao: "Observação",
+  departamento: "Departamento", unidade: "Unidade", colaborador: "Colaborador Responsável", historico: "Histórico", observacao: "Observação",
 };
 const ATIVO_STATUS_TEXT: Record<string, string> = {
   available: "Disponível", in_use: "Em uso", damaged: "Danificado", discarded: "Descartado", maintenance: "Manutenção",
 };
 const EMPTY_ATIVO_FILTERS: Record<AtivoCol, string[]> = {
-  ativo: [], categoria: [], patrimonio: [], valor: [], status: [], descricao: [], departamento: [], colaborador: [], historico: [], observacao: [],
+  ativo: [], categoria: [], patrimonio: [], valor: [], status: [], descricao: [], departamento: [], unidade: [], colaborador: [], historico: [], observacao: [],
 };
 
 const ATIVOS_PAGE_SIZE = 25;
@@ -1774,6 +1774,7 @@ function AtivosPanel({ assets, items, locations, categories, collaborators, move
       case "status": return ATIVO_STATUS_TEXT[a.status] ?? a.status;
       case "descricao": return item?.description || "—";
       case "departamento": return a.department ?? "—";
+      case "unidade": return a.unit || "Maracás";
       case "colaborador": return collabName(a.collaborator_id);
       case "historico": return historyOf(a.id).length === 0 ? "Sem movimentações" : "Com movimentações";
       case "observacao": return a.notes || "—";
@@ -1890,6 +1891,7 @@ function AtivosPanel({ assets, items, locations, categories, collaborators, move
                 <TableCell><StatusTag status={a.status} /></TableCell>
                 <TableCell className="max-w-[220px] text-xs">{item?.description || "—"}</TableCell>
                 <TableCell>{a.department ?? "—"}</TableCell>
+                <TableCell>{a.unit || "Maracás"}</TableCell>
                 <TableCell>{collabName(a.collaborator_id)}</TableCell>
                 <TableCell className="text-xs">
                   {hist.length === 0 && "Sem movimentações"}
@@ -1913,7 +1915,7 @@ function AtivosPanel({ assets, items, locations, categories, collaborators, move
               </TableRow>
             );
           })}
-          {rows.length === 0 && <TableRow><TableCell colSpan={canDeleteAtivo ? 11 : 10} className="text-center text-muted-foreground py-6">{emptyText}</TableCell></TableRow>}
+          {rows.length === 0 && <TableRow><TableCell colSpan={canDeleteAtivo ? 12 : 11} className="text-center text-muted-foreground py-6">{emptyText}</TableCell></TableRow>}
         </TableBody>
       </Table>
     </CardContent></Card>

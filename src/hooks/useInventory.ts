@@ -57,6 +57,7 @@ export interface InventoryAsset {
   assigned_to: string | null;
   collaborator_id: string | null;
   department: string | null;
+  unit: string;
   supplier: string | null;
   invoice_number: string | null;
   acquired_at: string | null;
