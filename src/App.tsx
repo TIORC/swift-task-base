@@ -45,6 +45,8 @@ import PublicAutomationRequestPage from "./pages/PublicAutomationRequestPage";
 import TrackMyAutomationRequestsPage from "./pages/TrackMyAutomationRequestsPage";
 import Hipocampo from "./pages/Hipocampo";
 import Almoxarifado from "./pages/Almoxarifado";
+import Compras from "./pages/Compras";
+import CompraDecisao from "./pages/CompraDecisao";
 import SocialDashboard from "./pages/social/SocialDashboard";
 import SocialClients from "./pages/social/SocialClients";
 import SocialCampaigns from "./pages/social/SocialCampaigns";
@@ -203,6 +205,8 @@ const AppRoutes = () => (
   <Routes>
     <Route path="/auth" element={<Auth />} />
     <Route path="/reset-password" element={<ResetPassword />} />
+    {/* Link do e-mail de aprovação de compras: público, protegido pelo token de uso único. */}
+    <Route path="/compras/decisao" element={<CompraDecisao />} />
     <Route path="/select-system" element={<SelectSystem />} />
     <Route path="/start" element={<Navigate to="/select-system" replace />} />
 
@@ -233,6 +237,7 @@ const AppRoutes = () => (
     <Route path="/automacoes" element={<ProtectedTI><RoleGate route="/automacoes"><AutomacoesPage /></RoleGate></ProtectedTI>} />
     <Route path="/hipocampo" element={<ProtectedTI><RoleGate route="/hipocampo"><Hipocampo /></RoleGate></ProtectedTI>} />
     <Route path="/almoxarifado" element={<ProtectedTI><RoleGate route="/almoxarifado"><Almoxarifado /></RoleGate></ProtectedTI>} />
+    <Route path="/compras" element={<ProtectedTI><RoleGate route="/compras"><Compras /></RoleGate></ProtectedTI>} />
 
     {/* Sistema Social Media */}
     <Route path="/social" element={<ProtectedSocial><SocialDashboard /></ProtectedSocial>} />

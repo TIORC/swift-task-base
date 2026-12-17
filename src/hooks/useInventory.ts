@@ -366,7 +366,7 @@ export function useCreateAsset() {
         patrimony_number: patrimony,
         serial_number: serial,
         value: payload.value ?? 0,
-        status: payload.status ?? "available",
+        status: payload.status ?? "in_use",
         location_id: payload.location_id || null,
         assigned_to: payload.assigned_to || null,
         acquired_at: payload.acquired_at || null,
@@ -1109,7 +1109,7 @@ export interface EntryPayload {
   model?: string | null;
   description?: string | null;
   location_id?: string | null;
-  /** Situação dos itens recebidos. Sem valor, entra como disponível. */
+  /** Situação dos itens recebidos. Sem valor, entra como em uso. */
   status?: "available" | "in_use";
   quantity: number;
   unit_price: number;
@@ -1221,7 +1221,7 @@ export function useCreateEntry() {
             patrimony_number: patrimony,
             serial_number: serial,
             value: p.unit_price,
-            status: p.status ?? "available",
+            status: p.status ?? "in_use",
             location_id: p.location_id || null,
             supplier: p.supplier || null,
             invoice_number: p.invoice_number || null,
@@ -1246,7 +1246,7 @@ export function useCreateEntry() {
         reason: "Entrada de estoque",
         notes: p.notes || null,
         status_from: null,
-        status_to: p.status ?? "available",
+        status_to: p.status ?? "in_use",
         performed_by: user.id,
       });
       if (movErr) throw movErr;

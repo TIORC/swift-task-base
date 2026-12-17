@@ -1,4 +1,4 @@
-import { LayoutDashboard, Columns3, ListTodo, LogOut, Zap, Trophy, Target, GitBranch, Gauge, ShieldCheck, BarChart3, Headset, Bot, Loader2, ArrowLeftRight, Brain, Package, Repeat, DatabaseBackup } from "lucide-react";
+import { LayoutDashboard, Columns3, ListTodo, LogOut, Zap, Trophy, Target, GitBranch, Gauge, ShieldCheck, BarChart3, Headset, Bot, Loader2, ArrowLeftRight, Brain, Package, Repeat, DatabaseBackup, ShoppingCart } from "lucide-react";
 import { Fragment } from "react";
 import { NavLink } from "@/components/NavLink";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -48,6 +48,7 @@ const allNavItems = [
   { title: "Chamados", url: "/reports/chamados", icon: Headset, profiles: ["admin", "gestor", "lider", "membro"] as RoleProfile[] },
   { title: "Automações/Sistemas", url: "/reports/automacoes", icon: Bot, profiles: ["admin", "gestor", "lider", "membro"] as RoleProfile[] },
   { title: "Entradas/Saídas", url: "/reports/entradas-saidas", icon: ArrowLeftRight, profiles: ["admin", "gestor", "lider", "membro"] as RoleProfile[] },
+  { title: "Compras", url: "/compras", icon: ShoppingCart, section: "Pedidos", profiles: ["admin", "gestor", "lider", "membro"] as RoleProfile[] },
   { title: "Ranking", url: "/ranking", icon: Trophy, section: "Gamificação", profiles: ["admin", "gestor", "lider"] as RoleProfile[] },
   { title: "Administração", url: "/admin", icon: ShieldCheck, section: "Administração", profiles: ["admin"] as RoleProfile[] },
   // Visível apenas para o responsável pelo sistema (timaracas@orcoma.com.br).

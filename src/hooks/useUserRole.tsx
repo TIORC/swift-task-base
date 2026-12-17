@@ -46,6 +46,7 @@ const routePermissions: Record<string, RoleProfile[]> = {
   "/support": ["admin", "gestor", "lider"],
   "/hipocampo": ["admin", "gestor", "lider", "membro"],
   "/almoxarifado": ["admin", "gestor", "lider", "membro"],
+  "/compras": ["admin", "gestor", "lider", "membro"],
   "/admin": ["admin"],
 };
 

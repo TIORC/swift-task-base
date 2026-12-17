@@ -53,7 +53,7 @@ const currentMonth = () => String(new Date().getMonth() + 1).padStart(2, "0");
 const currentYear = () => String(new Date().getFullYear());
 const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
-const blankRow = (status: AssetStatus = "available"): GridRow => ({
+const blankRow = (status: AssetStatus = "in_use"): GridRow => ({
   key: crypto.randomUUID(), assetId: null, itemId: "", patrimony: "", serial: "", value: "0",
   status, locationId: "", collaboratorId: "", department: "", notes: "", original: null,
   damageMonth: currentMonth(), damageYear: currentYear(), damageOriginal: "",

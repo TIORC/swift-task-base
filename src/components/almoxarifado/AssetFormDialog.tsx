@@ -40,7 +40,7 @@ export function AssetFormDialog({ open, onOpenChange, asset, defaultItemId }: Pr
 
   const [form, setForm] = useState({
     item_id: "", patrimony_number: "", serial_number: "", value: 0,
-    status: "available" as AssetStatus, location_id: "", acquired_at: "", notes: "",
+    status: "in_use" as AssetStatus, location_id: "", acquired_at: "", notes: "",
     assigned_to: "",
   });
 
@@ -55,7 +55,7 @@ export function AssetFormDialog({ open, onOpenChange, asset, defaultItemId }: Pr
       });
     } else {
       setForm({ item_id: defaultItemId ?? "", patrimony_number: "", serial_number: "",
-        value: 0, status: "available", location_id: "", acquired_at: "", notes: "", assigned_to: "" });
+        value: 0, status: "in_use", location_id: "", acquired_at: "", notes: "", assigned_to: "" });
     }
   }, [asset, defaultItemId, open]);
 
