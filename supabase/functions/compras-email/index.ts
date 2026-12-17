@@ -8,7 +8,8 @@
 // Segredos: RESEND_API_KEY (obrigatório), APP_URL (URL do sistema, obrigatório),
 //           COMPRAS_FORWARD_EMAILS (padrão angel.kauan@ e welder@orcoma.com.br: recebem o pedido aprovado),
 //           COMPRAS_FROM (padrão "Compras TI <noreply@orcoma.com.br>"),
-//           COMPRAS_APPROVER_EMAIL (padrão gabriel.anacleto@orcoma.com.br).
+//           COMPRAS_APPROVER_EMAIL (padrão gabriel.anacleto@orcoma.com.br),
+//           COMPRAS_EXTRA_APPROVER_EMAILS (opcional: outros aprovadores, separados por vírgula).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.2";
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
 
@@ -59,6 +60,18 @@ function describeDevice(ua: string, h: Hints) {
   const sistema = `${os}${ver ? " " + ver : ""}`;
   const screen = clean(h.screen);
   return `${parts[0]} · ${sistema} · ${browser}${screen ? ` · tela ${screen}` : ""}`;
+}
+
+// Aprovadores: o principal (COMPRAS_APPROVER_EMAIL) mais os extras. Cada um recebe um link próprio
+// (token + "-" + posição), para registrar quem decidiu; o primeiro que decidir invalida os demais links.
+function approvers() {
+  const raw = `${Deno.env.get("COMPRAS_APPROVER_EMAIL") ?? "gabriel.anacleto@orcoma.com.br"},${Deno.env.get("COMPRAS_EXTRA_APPROVER_EMAILS") ?? ""}`;
+  return [...new Set(raw.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean))];
+}
+function approverOf(token: unknown, stored: string | null | undefined) {
+  const list = (stored ?? "").split(",").map((e) => e.trim()).filter(Boolean);
+  const idx = typeof token === "string" && /^[0-9a-f]{64}-\d+$/.test(token) ? Number(token.slice(65)) : 0;
+  return list[idx] ?? list[0] ?? approvers()[0];
 }
 
 const json = (body: unknown, status = 200) =>
@@ -180,7 +193,7 @@ Deno.serve(async (req) => {
     const byToken = async (token: unknown) => {
       if (typeof token !== "string" || token.length < 32) return null;
       const { data } = await admin.from("purchase_requests").select("*")
-        .eq("decision_token_hash", await sha256(token)).maybeSingle();
+        .eq("decision_token_hash", await sha256(token.slice(0, 64))).maybeSingle();
       if (!data) return null;
       if (data.decision_token_expires_at && new Date(data.decision_token_expires_at) < new Date()) return null;
       return data as Req;
@@ -204,7 +217,7 @@ Deno.serve(async (req) => {
       // Condição status=pending + hash evita decisão dupla em cliques simultâneos.
       const { data: upd, error } = await admin.from("purchase_requests").update({
         status: decision, decision_note: note || null, decided_via: "email",
-        decided_email: r.approver_email ?? Deno.env.get("COMPRAS_APPROVER_EMAIL") ?? "gabriel.anacleto@orcoma.com.br",
+        decided_email: approverOf(body.token, r.approver_email),
         decided_ip: clientIp(req),
         decided_user_agent: (req.headers.get("user-agent") ?? "").slice(0, 500) || null,
         decided_device: describeDevice(req.headers.get("user-agent") ?? "", (typeof body.device === "object" && body.device ? body.device : {}) as Hints),
@@ -216,7 +229,7 @@ Deno.serve(async (req) => {
       // Aprovado: reenvia o pedido para quem vai executar a compra. Falha aqui não desfaz a decisão.
       if (decision === "approved") {
         try {
-          await forwardApproved(r, await nameOf(r.requested_by), supabaseUrl, clientIp(req), r.approver_email ?? Deno.env.get("COMPRAS_APPROVER_EMAIL") ?? "gabriel.anacleto@orcoma.com.br");
+          await forwardApproved(r, await nameOf(r.requested_by), supabaseUrl, clientIp(req), approverOf(body.token, r.approver_email));
         } catch (e) {
           console.error("Falha ao encaminhar pedido aprovado", e);
         }
@@ -242,32 +255,36 @@ Deno.serve(async (req) => {
       if (!resendKey || !appUrl) return json({ error: "Envio de e-mail não configurado (RESEND_API_KEY / APP_URL)." }, 500);
 
       const token = newToken();
+      const list = approvers();
       await admin.from("purchase_requests").update({
         decision_token_hash: await sha256(token),
         decision_token_expires_at: new Date(Date.now() + TOKEN_DAYS * 86400_000).toISOString(),
-        approver_email: Deno.env.get("COMPRAS_APPROVER_EMAIL") ?? "gabriel.anacleto@orcoma.com.br",
+        approver_email: list.join(", "),
       }).eq("id", r.id);
 
-      const base = `${appUrl}/compras/decisao?token=${token}`;
-      const html = buildEmail(
-        r as Req, await nameOf(r.requested_by), `${base}&acao=aceito`, `${base}&acao=recusado`,
-        `${supabaseUrl}/storage/v1/object/public/task-attachments`,
-      );
-      const to = Deno.env.get("COMPRAS_APPROVER_EMAIL") ?? "gabriel.anacleto@orcoma.com.br";
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          from: Deno.env.get("COMPRAS_FROM") ?? "Compras TI <noreply@orcoma.com.br>",
-          to: [to],
-          subject: `Pedido de compra: ${r.title} — ${brl(r.total_amount)}`,
-          html,
-        }),
-      });
-      if (!res.ok) {
-        const detail = await res.text();
-        console.error("Resend falhou", res.status, detail);
-        return json({ error: "Não foi possível enviar o e-mail.", detail: detail.slice(0, 300) }, 502);
+      const requesterName = await nameOf(r.requested_by);
+      for (let i = 0; i < list.length; i++) {
+        const base = `${appUrl}/compras/decisao?token=${token}-${i}`;
+        const html = buildEmail(
+          r as Req, requesterName, `${base}&acao=aceito`, `${base}&acao=recusado`,
+          `${supabaseUrl}/storage/v1/object/public/task-attachments`,
+        );
+        const res = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            from: Deno.env.get("COMPRAS_FROM") ?? "Compras TI <noreply@orcoma.com.br>",
+            to: [list[i]],
+            subject: `Pedido de compra: ${r.title} — ${brl(r.total_amount)}`,
+            html,
+          }),
+        });
+        if (!res.ok) {
+          const detail = await res.text();
+          console.error("Resend falhou", res.status, list[i], detail);
+          // Sem nenhum envio bem-sucedido, o pedido não é marcado como enviado.
+          if (i === 0) return json({ error: "Não foi possível enviar o e-mail.", detail: detail.slice(0, 300) }, 502);
+        }
       }
       await admin.from("purchase_requests").update({ email_sent_at: new Date().toISOString() }).eq("id", r.id);
       return json({ ok: true });
