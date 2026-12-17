@@ -39,4 +39,6 @@
 - [x] Configurar os quatro segredos e atualizar Compras preservando campos antigos.
 - [x] Aplicar a alteração de ativos; etapas de tarefas já existem.
 - [x] Publicar compras-email; token inválido recusado e página de decisão verificada sem login na prévia e no domínio publicado.
-- [ ] Confirmar envio real e aprovação — depende de pedido registrado pelo solicitante autorizado.
+- [x] Envio real e aprovação por e-mail confirmados (1 pedido aprovado com e-mail e IP gravados).
+- [x] Republicar compras-email, criar COMPRAS_FORWARD_EMAILS e conferir as 3 migrações de 17/12.
+- [ ] Confirmar o e-mail "Pedido de compra aprovado" para Angel e Welder — depende de uma nova aprovação feita pelo aprovador.
