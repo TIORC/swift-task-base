@@ -275,6 +275,18 @@ function RequestCard({ r, canDecide }: { r: PurchaseRequest; canDecide: boolean 
             ))}
           </div>
         )}
+        {r.decided_at && r.status !== "pending" && (
+          <div className="rounded border bg-muted/40 p-2 text-[11px] leading-relaxed text-muted-foreground">
+            <p>
+              <strong className="text-foreground">{r.status === "approved" ? "Aceito" : "Recusado"}</strong>
+              {r.decided_via === "email" ? " por e-mail" : r.decided_via === "sistema" ? " no sistema" : ""} em{" "}
+              {new Date(r.decided_at).toLocaleString("pt-BR")}
+            </p>
+            {r.decided_email && <p>E-mail: {r.decided_email}</p>}
+            {r.decided_ip && <p>IP da máquina: {r.decided_ip}</p>}
+            {r.status === "rejected" && r.decision_note && <p>Motivo: {r.decision_note}</p>}
+          </div>
+        )}
         <p className="text-[11px] text-muted-foreground">{new Date(r.created_at).toLocaleDateString("pt-BR")}</p>
         {canDecide && (
           <div className="flex flex-wrap gap-1.5 pt-1">

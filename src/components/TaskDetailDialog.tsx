@@ -84,6 +84,8 @@ export function TaskDetailDialog({ task, open, onOpenChange, isReadOnly }: TaskD
   const { logs, userSummaries, totalMinutes } = useTaskTimeLogs(open && task ? task.id : null);
   const isRecurringTaskRecord = !!(task as any)?.is_recurring_template || !!(task as any)?.recurrence_type
     || (Array.isArray((task as any)?.recurrence_days) && (task as any).recurrence_days.length > 0);
+  // Só o Welder altera o prazo de tarefas já criadas (o banco aplica a mesma regra).
+  const canEditDueDate = (user?.email ?? "").trim().toLowerCase() === "welder@orcoma.com.br";
   const canEditRecurringChecklist = RECURRING_CHECKLIST_EDITOR_EMAILS.includes((user?.email ?? "").trim().toLowerCase());
 
   const [editing, setEditing] = useState(false);
@@ -126,7 +128,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, isReadOnly }: TaskD
     updateTask.mutate({
       id: task.id, title, description: description || null,
       priority: priority as any, assigned_to: newAssigned, status: status as any,
-      due_date: dueDate ? dueDate.toISOString() : null,
+      ...(canEditDueDate ? { due_date: dueDate ? dueDate.toISOString() : null } : {}),
     });
     setEditing(false);
   };
@@ -214,7 +216,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, isReadOnly }: TaskD
                   <Label>Prazo</Label>
                   <Popover>
                     <PopoverTrigger asChild>
-                      <Button variant="outline" className={cn("w-full justify-start text-left font-normal h-10", !dueDate && "text-muted-foreground")}>
+                      <Button variant="outline" disabled={!canEditDueDate} title={canEditDueDate ? undefined : "Apenas o Welder altera o prazo"} className={cn("w-full justify-start text-left font-normal h-10", !dueDate && "text-muted-foreground")}>
                         <CalendarIcon className="mr-2 h-4 w-4" />
                         {dueDate ? format(dueDate, "dd/MM/yyyy") : "Sem prazo"}
                       </Button>

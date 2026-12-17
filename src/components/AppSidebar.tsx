@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useUserRole } from "@/hooks/useUserRole";
 import { useMyMenuAccess } from "@/hooks/usePermissions";
 import { canAccessMenuRoute } from "@/lib/menu-access";
+import { canViewPurchases } from "@/lib/purchase-requesters";
 import { isBackupOwner } from "@/lib/system-backup";
 import { cn } from "@/lib/utils";
 import {
@@ -48,7 +49,7 @@ const allNavItems = [
   { title: "Chamados", url: "/reports/chamados", icon: Headset, profiles: ["admin", "gestor", "lider", "membro"] as RoleProfile[] },
   { title: "Automações/Sistemas", url: "/reports/automacoes", icon: Bot, profiles: ["admin", "gestor", "lider", "membro"] as RoleProfile[] },
   { title: "Entradas/Saídas", url: "/reports/entradas-saidas", icon: ArrowLeftRight, profiles: ["admin", "gestor", "lider", "membro"] as RoleProfile[] },
-  { title: "Compras", url: "/compras", icon: ShoppingCart, section: "Pedidos", profiles: ["admin", "gestor", "lider", "membro"] as RoleProfile[] },
+  { title: "Compras", url: "/compras", icon: ShoppingCart, section: "Pedidos", profiles: ["admin", "gestor", "lider", "membro"] as RoleProfile[], comprasOnly: true },
   { title: "Ranking", url: "/ranking", icon: Trophy, section: "Gamificação", profiles: ["admin", "gestor", "lider"] as RoleProfile[] },
   { title: "Administração", url: "/admin", icon: ShieldCheck, section: "Administração", profiles: ["admin"] as RoleProfile[] },
   // Visível apenas para o responsável pelo sistema (timaracas@orcoma.com.br).
@@ -86,6 +87,7 @@ export function AppSidebar() {
     ? []
     : allNavItems.filter((item) =>
         (!item.ownerOnly || isBackupOwner(user?.email)) &&
+        (!item.comprasOnly || canViewPurchases(user?.email)) &&
         canAccessMenuRoute({
           route: item.url,
           profile,

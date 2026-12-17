@@ -45,6 +45,7 @@ import PublicAutomationRequestPage from "./pages/PublicAutomationRequestPage";
 import TrackMyAutomationRequestsPage from "./pages/TrackMyAutomationRequestsPage";
 import Hipocampo from "./pages/Hipocampo";
 import Almoxarifado from "./pages/Almoxarifado";
+import { canViewPurchases } from "@/lib/purchase-requesters";
 import Compras from "./pages/Compras";
 import CompraDecisao from "./pages/CompraDecisao";
 import SocialDashboard from "./pages/social/SocialDashboard";
@@ -121,6 +122,13 @@ function SystemGate({ system, children }: { system: SystemKey; children: React.R
  * as páginas exibem a tela "Identifique-se".
  */
 function SolicitanteGate({ children }: { children: React.ReactNode }) {
+  return <>{children}</>;
+}
+
+/** Compras só aparece para Gabriel, Welder e Angel. */
+function ComprasGate({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  if (!canViewPurchases(user?.email)) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 
@@ -237,7 +245,7 @@ const AppRoutes = () => (
     <Route path="/automacoes" element={<ProtectedTI><RoleGate route="/automacoes"><AutomacoesPage /></RoleGate></ProtectedTI>} />
     <Route path="/hipocampo" element={<ProtectedTI><RoleGate route="/hipocampo"><Hipocampo /></RoleGate></ProtectedTI>} />
     <Route path="/almoxarifado" element={<ProtectedTI><RoleGate route="/almoxarifado"><Almoxarifado /></RoleGate></ProtectedTI>} />
-    <Route path="/compras" element={<ProtectedTI><RoleGate route="/compras"><Compras /></RoleGate></ProtectedTI>} />
+    <Route path="/compras" element={<ProtectedTI><RoleGate route="/compras"><ComprasGate><Compras /></ComprasGate></RoleGate></ProtectedTI>} />
 
     {/* Sistema Social Media */}
     <Route path="/social" element={<ProtectedSocial><SocialDashboard /></ProtectedSocial>} />

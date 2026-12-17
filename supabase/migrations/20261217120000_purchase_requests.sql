@@ -49,6 +49,10 @@ ALTER TABLE public.purchase_requests ADD COLUMN IF NOT EXISTS decision_token_has
 ALTER TABLE public.purchase_requests ADD COLUMN IF NOT EXISTS decision_token_expires_at timestamptz;
 ALTER TABLE public.purchase_requests ADD COLUMN IF NOT EXISTS email_sent_at timestamptz;
 ALTER TABLE public.purchase_requests ADD COLUMN IF NOT EXISTS decided_via text; -- 'email' | 'sistema'
+-- Registro de quem decidiu: e-mail (para o qual o link foi enviado, ou do usuário logado) e IP da máquina.
+ALTER TABLE public.purchase_requests ADD COLUMN IF NOT EXISTS approver_email text;
+ALTER TABLE public.purchase_requests ADD COLUMN IF NOT EXISTS decided_email text;
+ALTER TABLE public.purchase_requests ADD COLUMN IF NOT EXISTS decided_ip text;
 
 CREATE INDEX IF NOT EXISTS purchase_requests_created_idx ON public.purchase_requests(created_at DESC);
 
@@ -56,8 +60,23 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.purchase_requests TO authenticate
 GRANT ALL ON public.purchase_requests TO service_role;
 ALTER TABLE public.purchase_requests ENABLE ROW LEVEL SECURITY;
 
+-- A sessão Compras só é visível para Gabriel, Welder, Angel e TI Maracas.
+CREATE OR REPLACE FUNCTION public.can_view_purchases()
+RETURNS boolean
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+  SELECT lower(coalesce(auth.jwt() ->> 'email', '')) IN (
+    'gabriel.anacleto@orcoma.com.br',
+    'welder@orcoma.com.br',
+    'angel.kauan@orcoma.com.br',
+    'timaracas@orcoma.com.br'
+  );
+$function$;
+
 DROP POLICY IF EXISTS "pr view" ON public.purchase_requests;
-CREATE POLICY "pr view" ON public.purchase_requests FOR SELECT TO authenticated USING (true);
+CREATE POLICY "pr view" ON public.purchase_requests FOR SELECT TO authenticated USING (public.can_view_purchases());
 
 -- Só Welder, Angel, Gabriel, Jadson e TI Maracas podem fazer pedidos.
 CREATE OR REPLACE FUNCTION public.can_request_purchase()
@@ -101,6 +120,9 @@ BEGIN
     NEW.decision_token_expires_at := NULL;
     NEW.email_sent_at := NULL;
     NEW.decided_via := NULL;
+    NEW.approver_email := NULL;
+    NEW.decided_email := NULL;
+    NEW.decided_ip := NULL;
   END IF;
   NEW.total_amount := coalesce((
     SELECT sum(greatest(coalesce((i->>'quantity')::numeric, 1), 0) * greatest(coalesce((i->>'unit_price')::numeric, 0), 0))
@@ -110,9 +132,20 @@ BEGIN
     IF NEW.status = 'pending' THEN
       NEW.decided_by := NULL;
       NEW.decided_at := NULL;
+      NEW.decided_via := NULL;
+      NEW.decided_email := NULL;
+      NEW.decided_ip := NULL;
     ELSE
       NEW.decided_by := auth.uid();
       NEW.decided_at := now();
+      -- Usuário logado: e-mail e IP vêm do próprio token/requisição, não do cliente.
+      -- Sem usuário (Edge Function com service role): vale o que a função gravou (decisão por e-mail).
+      IF auth.uid() IS NOT NULL THEN
+        NEW.decided_via := 'sistema';
+        NEW.decided_email := lower(coalesce(auth.jwt() ->> 'email', ''));
+        NEW.decided_ip := nullif(trim(split_part(coalesce(
+          nullif(current_setting('request.headers', true), '')::json ->> 'x-forwarded-for', ''), ',', 1)), '');
+      END IF;
     END IF;
   END IF;
   RETURN NEW;

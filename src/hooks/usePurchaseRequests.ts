@@ -38,6 +38,9 @@ export type PurchaseRequest = {
   requested_by: string | null;
   decided_by: string | null;
   decided_at: string | null;
+  decided_email: string | null;
+  decided_ip: string | null;
+  decided_via: "email" | "sistema" | null;
   created_at: string;
 };
 

@@ -6,6 +6,7 @@
 //  - decide  {token, decision, note?}          -> público (link do e-mail); grava Aprovado/Recusado.
 //
 // Segredos: RESEND_API_KEY (obrigatório), APP_URL (URL do sistema, obrigatório),
+//           COMPRAS_FORWARD_EMAILS (padrão angel.kauan@ e welder@orcoma.com.br: recebem o pedido aprovado),
 //           COMPRAS_FROM (padrão "Compras TI <noreply@orcoma.com.br>"),
 //           COMPRAS_APPROVER_EMAIL (padrão gabriel.anacleto@orcoma.com.br).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.2";
@@ -19,6 +20,11 @@ const REQUESTERS = [
   "timaracas@orcoma.com.br",
 ];
 const TOKEN_DAYS = 30;
+
+function clientIp(req: Request) {
+  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return fwd || req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || null;
+}
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -41,7 +47,7 @@ type Att = { name: string; path: string; mime: string };
 type Req = {
   id: string; title: string; category: string | null; supplier: string | null;
   functionality: string | null; description: string | null; risks: string | null;
-  items: Item[]; attachments: Att[]; total_amount: number; status: string; requested_by: string | null; created_at: string;
+  items: Item[]; attachments: Att[]; total_amount: number; status: string; requested_by: string | null; created_at: string; approver_email?: string | null;
 };
 
 function section(label: string, text: string | null) {
@@ -49,7 +55,10 @@ function section(label: string, text: string | null) {
   return `<tr><td style="padding:0 28px 16px"><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;font-weight:700;margin-bottom:4px">${label}</div><div style="font-size:14px;line-height:1.55;color:#111827;white-space:pre-wrap">${esc(text)}</div></td></tr>`;
 }
 
-function buildEmail(r: Req, requesterName: string, acceptUrl: string, rejectUrl: string, storageBase: string) {
+function buildEmail(
+  r: Req, requesterName: string, acceptUrl: string | null, rejectUrl: string | null, storageBase: string,
+  approved?: { by: string; at: string; ip: string | null },
+) {
   const cat = r.category === "maior" ? "Pedido maior" : r.category === "menor" ? "Pedido menor" : "Pedido avulso";
   const catColor = r.category === "maior" ? "#dc2626" : r.category === "menor" ? "#059669" : "#6b7280";
   const rows = (r.items ?? []).map((i) => `<tr>
@@ -67,7 +76,8 @@ function buildEmail(r: Req, requesterName: string, acceptUrl: string, rejectUrl:
 <table width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;padding:24px 12px"><tr><td align="center">
 <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb">
   <tr><td style="background:#0b2a6b;padding:22px 28px"><div style="color:#93c5fd;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700">Orcoma TI · Compras</div>
-    <div style="color:#ffffff;font-size:22px;font-weight:700;margin-top:4px">Nova solicitação de compra</div></td></tr>
+    <div style="color:#ffffff;font-size:22px;font-weight:700;margin-top:4px">${approved ? "Pedido de compra aprovado" : "Nova solicitação de compra"}</div></td></tr>
+  ${approved ? `<tr><td style="background:#dcfce7;padding:14px 28px;border-bottom:1px solid #bbf7d0"><span style="font-size:15px;font-weight:700;color:#166534">✔ Pedido aprovado</span><span style="font-size:13px;color:#166534"> por ${esc(approved.by)} em ${esc(approved.at)}${approved.ip ? ` (IP ${esc(approved.ip)})` : ""}. Pode seguir com a compra.</span></td></tr>` : ""}
   <tr><td style="padding:24px 28px 8px"><span style="display:inline-block;background:${catColor};color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px">${cat}</span>
     <div style="font-size:20px;font-weight:700;color:#111827;margin-top:10px">${esc(r.title)}</div>
     <div style="font-size:13px;color:#6b7280;margin-top:4px">Solicitado por <strong style="color:#374151">${esc(requesterName)}</strong> em ${esc(date)}${r.supplier ? ` · Fornecedor: <strong style="color:#374151">${esc(r.supplier)}</strong>` : ""}</div></td></tr>
@@ -80,11 +90,12 @@ function buildEmail(r: Req, requesterName: string, acceptUrl: string, rejectUrl:
   ${section("Justificativa", r.description)}
   ${section("Riscos da ausência do item", r.risks)}
   ${atts ? `<tr><td style="padding:0 28px 16px"><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;font-weight:700;margin-bottom:6px">Anexos</div>${atts}</td></tr>` : ""}
-  <tr><td style="padding:8px 28px 28px"><table width="100%" cellpadding="0" cellspacing="0"><tr>
+  ${acceptUrl && rejectUrl ? `  <tr><td style="padding:8px 28px 28px"><table width="100%" cellpadding="0" cellspacing="0"><tr>
     <td width="50%" style="padding-right:6px"><a href="${esc(acceptUrl)}" style="display:block;text-align:center;background:#16a34a;color:#ffffff;font-size:16px;font-weight:700;text-decoration:none;padding:14px 10px;border-radius:8px">✔ Pedido Aceito</a></td>
     <td width="50%" style="padding-left:6px"><a href="${esc(rejectUrl)}" style="display:block;text-align:center;background:#dc2626;color:#ffffff;font-size:16px;font-weight:700;text-decoration:none;padding:14px 10px;border-radius:8px">✖ Pedido Recusado</a></td>
   </tr></table>
   <div style="font-size:12px;color:#9ca3af;margin-top:14px;text-align:center">Ao clicar, abrirá uma página para confirmar a decisão (e informar a justificativa, se recusar). O link vale por ${TOKEN_DAYS} dias e só pode ser usado uma vez.</div></td></tr>
+` : `<tr><td style="padding:0 0 12px"></td></tr>`}
 </table>
 <div style="font-size:12px;color:#9ca3af;margin-top:12px">Mensagem automática — não responda este e-mail.</div>
 </td></tr></table></body></html>`;
@@ -96,6 +107,26 @@ function publicSummary(r: Req, requesterName: string) {
     functionality: r.functionality, description: r.description, risks: r.risks,
     requester: requesterName, created_at: r.created_at, status: r.status,
   };
+}
+
+async function forwardApproved(r: Req, requesterName: string, supabaseUrl: string, ip: string | null, by: string) {
+  const resendKey = Deno.env.get("RESEND_API_KEY");
+  if (!resendKey) throw new Error("RESEND_API_KEY ausente");
+  const to = (Deno.env.get("COMPRAS_FORWARD_EMAILS") ?? "angel.kauan@orcoma.com.br,welder@orcoma.com.br")
+    .split(",").map((e) => e.trim()).filter(Boolean);
+  const at = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  const html = buildEmail(r, requesterName, null, null, `${supabaseUrl}/storage/v1/object/public/task-attachments`, { by, at, ip });
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: Deno.env.get("COMPRAS_FROM") ?? "Compras TI <noreply@orcoma.com.br>",
+      to,
+      subject: `✔ Pedido de compra aprovado: ${r.title} — ${brl(r.total_amount)}`,
+      html,
+    }),
+  });
+  if (!res.ok) throw new Error(`Resend ${res.status}: ${(await res.text()).slice(0, 300)}`);
 }
 
 Deno.serve(async (req) => {
@@ -138,10 +169,21 @@ Deno.serve(async (req) => {
       // Condição status=pending + hash evita decisão dupla em cliques simultâneos.
       const { data: upd, error } = await admin.from("purchase_requests").update({
         status: decision, decision_note: note || null, decided_via: "email",
+        decided_email: r.approver_email ?? Deno.env.get("COMPRAS_APPROVER_EMAIL") ?? "gabriel.anacleto@orcoma.com.br",
+        decided_ip: clientIp(req),
         decision_token_hash: null, decision_token_expires_at: null,
       }).eq("id", r.id).eq("status", "pending").select("id").maybeSingle();
       if (error) throw error;
       if (!upd) return json({ error: "Este pedido já foi decidido." }, 409);
+
+      // Aprovado: reenvia o pedido para quem vai executar a compra. Falha aqui não desfaz a decisão.
+      if (decision === "approved") {
+        try {
+          await forwardApproved(r, await nameOf(r.requested_by), supabaseUrl, clientIp(req), r.approver_email ?? Deno.env.get("COMPRAS_APPROVER_EMAIL") ?? "gabriel.anacleto@orcoma.com.br");
+        } catch (e) {
+          console.error("Falha ao encaminhar pedido aprovado", e);
+        }
+      }
       return json({ ok: true, decision });
     }
 
@@ -166,6 +208,7 @@ Deno.serve(async (req) => {
       await admin.from("purchase_requests").update({
         decision_token_hash: await sha256(token),
         decision_token_expires_at: new Date(Date.now() + TOKEN_DAYS * 86400_000).toISOString(),
+        approver_email: Deno.env.get("COMPRAS_APPROVER_EMAIL") ?? "gabriel.anacleto@orcoma.com.br",
       }).eq("id", r.id);
 
       const base = `${appUrl}/compras/decisao?token=${token}`;
