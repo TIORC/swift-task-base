@@ -9,7 +9,7 @@
 //           COMPRAS_FORWARD_EMAILS (padrão angel.kauan@ e welder@orcoma.com.br: recebem o pedido aprovado),
 //           COMPRAS_FROM (padrão "Compras TI <noreply@orcoma.com.br>"),
 //           COMPRAS_APPROVER_EMAIL (padrão gabriel.anacleto@orcoma.com.br),
-//           COMPRAS_EXTRA_APPROVER_EMAILS (opcional: outros aprovadores, separados por vírgula).
+//           COMPRAS_EXTRA_APPROVER_EMAILS (padrão kauan4mb@gmail.com: outros aprovadores, separados por vírgula).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.2";
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
 
@@ -65,7 +65,7 @@ function describeDevice(ua: string, h: Hints) {
 // Aprovadores: o principal (COMPRAS_APPROVER_EMAIL) mais os extras. Cada um recebe um link próprio
 // (token + "-" + posição), para registrar quem decidiu; o primeiro que decidir invalida os demais links.
 function approvers() {
-  const raw = `${Deno.env.get("COMPRAS_APPROVER_EMAIL") ?? "gabriel.anacleto@orcoma.com.br"},${Deno.env.get("COMPRAS_EXTRA_APPROVER_EMAILS") ?? ""}`;
+  const raw = `${Deno.env.get("COMPRAS_APPROVER_EMAIL") ?? "gabriel.anacleto@orcoma.com.br"},${Deno.env.get("COMPRAS_EXTRA_APPROVER_EMAILS") || "kauan4mb@gmail.com"}`;
   return [...new Set(raw.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean))];
 }
 function approverOf(token: unknown, stored: string | null | undefined) {
@@ -256,6 +256,7 @@ Deno.serve(async (req) => {
 
       const token = newToken();
       const list = approvers();
+      console.log(`Compras: enviando pedido para ${list.length} aprovador(es)`);
       await admin.from("purchase_requests").update({
         decision_token_hash: await sha256(token),
         decision_token_expires_at: new Date(Date.now() + TOKEN_DAYS * 86400_000).toISOString(),
