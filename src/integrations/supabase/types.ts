@@ -2210,6 +2210,55 @@ export type Database = {
         }
         Relationships: []
       }
+      purchase_requests: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          description: string | null
+          id: string
+          quantity: number
+          requested_by: string | null
+          status: string
+          supplier: string | null
+          title: string
+          total_amount: number | null
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          description?: string | null
+          id?: string
+          quantity?: number
+          requested_by?: string | null
+          status?: string
+          supplier?: string | null
+          title: string
+          total_amount?: never
+          unit_price?: number
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          description?: string | null
+          id?: string
+          quantity?: number
+          requested_by?: string | null
+          status?: string
+          supplier?: string | null
+          title?: string
+          total_amount?: never
+          unit_price?: number
+        }
+        Relationships: []
+      }
       recurring_task_history: {
         Row: {
           changed_at: string
@@ -3743,6 +3792,54 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "task_events_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_flow_steps: {
+        Row: {
+          assignee_id: string | null
+          created_at: string
+          done: boolean
+          done_at: string | null
+          done_by: string | null
+          due_date: string | null
+          id: string
+          position: number
+          task_id: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignee_id?: string | null
+          created_at?: string
+          done?: boolean
+          done_at?: string | null
+          done_by?: string | null
+          due_date?: string | null
+          id?: string
+          position?: number
+          task_id: string
+          title: string
+        }
+        Update: {
+          assignee_id?: string | null
+          created_at?: string
+          done?: boolean
+          done_at?: string | null
+          done_by?: string | null
+          due_date?: string | null
+          id?: string
+          position?: number
+          task_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_flow_steps_task_id_fkey"
             columns: ["task_id"]
             isOneToOne: false
             referencedRelation: "tasks"
