@@ -127,6 +127,27 @@
       "when": 1795545052932,
       "tag": "0017_ranking_cache_5min_and_assignee_status_index",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797509301998,
+      "tag": "0018_activate_purchase_email_additively",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797509322285,
+      "tag": "0019_assets_new_in_use_requested",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797509380155,
+      "tag": "0020_reload_purchase_schema",
+      "breakpoints": true
     }
   ]
 }

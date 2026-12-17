@@ -2212,14 +2212,23 @@ export type Database = {
       }
       purchase_requests: {
         Row: {
+          attachments: NonNullable<Json>
+          category: string | null
           created_at: string
           decided_at: string | null
           decided_by: string | null
+          decided_via: string | null
           decision_note: string | null
+          decision_token_expires_at: string | null
+          decision_token_hash: string | null
           description: string | null
+          email_sent_at: string | null
+          functionality: string | null
           id: string
+          items: NonNullable<Json>
           quantity: number
           requested_by: string | null
+          risks: string | null
           status: string
           supplier: string | null
           title: string
@@ -2228,33 +2237,51 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          attachments?: NonNullable<Json>
+          category?: string | null
           created_at?: string
           decided_at?: string | null
           decided_by?: string | null
+          decided_via?: string | null
           decision_note?: string | null
+          decision_token_expires_at?: string | null
+          decision_token_hash?: string | null
           description?: string | null
+          email_sent_at?: string | null
+          functionality?: string | null
           id?: string
+          items?: NonNullable<Json>
           quantity?: number
           requested_by?: string | null
+          risks?: string | null
           status?: string
           supplier?: string | null
           title: string
-          total_amount?: never
+          total_amount?: number | null
           unit_price?: number
         }
         Update: {
+          attachments?: NonNullable<Json>
+          category?: string | null
           created_at?: string
           decided_at?: string | null
           decided_by?: string | null
+          decided_via?: string | null
           decision_note?: string | null
+          decision_token_expires_at?: string | null
+          decision_token_hash?: string | null
           description?: string | null
+          email_sent_at?: string | null
+          functionality?: string | null
           id?: string
+          items?: NonNullable<Json>
           quantity?: number
           requested_by?: string | null
+          risks?: string | null
           status?: string
           supplier?: string | null
           title?: string
-          total_amount?: never
+          total_amount?: number | null
           unit_price?: number
         }
         Relationships: []
@@ -4424,6 +4451,10 @@ export type Database = {
         Returns: boolean
       }
       can_manage_recurring_tasks: { Args: { _uid: string }; Returns: boolean }
+      can_request_purchase: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       can_view_automation: {
         Args: { _automation_id: string; _user: string }
         Returns: boolean
