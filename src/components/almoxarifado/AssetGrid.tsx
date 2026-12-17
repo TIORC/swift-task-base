@@ -25,6 +25,7 @@ interface Original {
   locationId: string | null;
   collaboratorId: string | null;
   department: string | null;
+  unit: string;
 }
 
 interface GridRow {
@@ -38,6 +39,7 @@ interface GridRow {
   locationId: string;
   collaboratorId: string;
   department: string;
+  unit: string;
   notes: string; // só leitura na planilha
   damageMonth: string; // "01".."12" ou "" (mês do dano)
   damageYear: string; // "2026" ou ""
@@ -45,7 +47,9 @@ interface GridRow {
   original: Original | null;
 }
 
-type Column = "patrimony" | "serial" | "value" | "department";
+type Column = "patrimony" | "serial" | "value" | "department" | "unit";
+
+const DEFAULT_UNIT = "Maracás";
 
 const orNull = (s: string) => s.trim() || null;
 
@@ -55,19 +59,19 @@ const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Jul
 
 const blankRow = (status: AssetStatus = "in_use"): GridRow => ({
   key: crypto.randomUUID(), assetId: null, itemId: "", patrimony: "", serial: "", value: "0",
-  status, locationId: "", collaboratorId: "", department: "", notes: "", original: null,
+  status, locationId: "", collaboratorId: "", department: "", unit: DEFAULT_UNIT, notes: "", original: null,
   damageMonth: currentMonth(), damageYear: currentYear(), damageOriginal: "",
 });
 
 const existingRow = (a: InventoryAsset, lastDamage: string): GridRow => ({
   key: a.id, assetId: a.id, itemId: a.item_id, patrimony: a.patrimony_number ?? "", serial: a.serial_number ?? "",
   value: String(a.value ?? 0), status: a.status, locationId: a.location_id ?? "",
-  collaboratorId: a.collaborator_id ?? "", department: a.department ?? "", notes: a.notes ?? "",
+  collaboratorId: a.collaborator_id ?? "", department: a.department ?? "", unit: a.unit || DEFAULT_UNIT, notes: a.notes ?? "",
   damageMonth: lastDamage ? lastDamage.slice(5, 7) : "", damageYear: lastDamage ? lastDamage.slice(0, 4) : "", damageOriginal: lastDamage,
   original: {
     itemId: a.item_id, patrimony: a.patrimony_number ?? "", serial: a.serial_number ?? null, value: a.value ?? 0,
     status: a.status, locationId: a.location_id ?? null, collaboratorId: a.collaborator_id ?? null,
-    department: a.department ?? null,
+    department: a.department ?? null, unit: a.unit || DEFAULT_UNIT,
   },
 });
 
@@ -82,7 +86,8 @@ function isChanged(r: GridRow): boolean {
     || r.status !== o.status
     || (r.locationId || null) !== o.locationId
     || (r.collaboratorId || null) !== o.collaboratorId
-    || orNull(r.department) !== o.department;
+    || orNull(r.department) !== o.department
+    || (r.unit.trim() || DEFAULT_UNIT) !== o.unit;
 }
 
 const isBlankNew = (r: GridRow) => r.assetId === null && !r.itemId && !r.patrimony.trim() && !r.serial.trim();
@@ -122,7 +127,7 @@ interface Props {
   showDamageMonth?: boolean;
 }
 
-const ATIVOS_HEADERS = ["Ativos", "Categoria", "Patrimônio", "Valor (R$)", "Status", "Descrição", "Departamento", "Colaborador Responsável", "Histórico", "Observação"];
+const ATIVOS_HEADERS = ["Ativos", "Categoria", "Patrimônio", "Valor (R$)", "Status", "Descrição", "Departamento", "Unidade", "Colaborador Responsável", "Histórico", "Observação"];
 const PATRIMONIO_HEADERS = ["Patrimônio", "Item", "Série", "Valor (R$)", "Status", "Local", "Responsável", "Departamento"];
 
 export function AssetGrid({
@@ -235,6 +240,7 @@ export function AssetGrid({
         location_id: r.locationId || null,
         collaborator_id: r.collaboratorId || null,
         department: orNull(r.department),
+        unit: r.unit.trim() || DEFAULT_UNIT,
       };
 
       if (r.assetId !== null) {
@@ -245,7 +251,7 @@ export function AssetGrid({
           ...base,
           original: {
             item_id: o.itemId, patrimony_number: orNull(o.patrimony), serial_number: o.serial, value: o.value,
-            status: o.status, location_id: o.locationId, collaborator_id: o.collaboratorId, department: o.department,
+            status: o.status, location_id: o.locationId, collaborator_id: o.collaboratorId, department: o.department, unit: o.unit,
           },
         });
         return;
@@ -327,6 +333,7 @@ export function AssetGrid({
       case "serial": return r.serial;
       case "value": return r.value;
       case "department": return r.department;
+      case "unit": return r.unit;
     }
   };
 
@@ -336,6 +343,7 @@ export function AssetGrid({
       case "serial": return { serial: value };
       case "value": return { value };
       case "department": return { department: value };
+      case "unit": return { unit: value };
     }
   };
 
@@ -449,6 +457,7 @@ export function AssetGrid({
                       <td className="px-2 py-1">{statusSelect}</td>
                       <td className="px-2 py-1"><span className={`${readOnlyClass} max-w-[220px]`}>{r.itemId ? descriptionOf(r.itemId) : "—"}</span></td>
                       <td className="px-2 py-1">{cell("department", { placeholder: "opcional" })}</td>
+                      <td className="px-2 py-1">{cell("unit", { placeholder: DEFAULT_UNIT, className: "w-32" })}</td>
                       <td className="px-2 py-1">{collabSelect}</td>
                       <td className="px-2 py-1"><span className={readOnlyClass}>{historyText(r.assetId)}</span></td>
                       <td className="px-2 py-1"><span className={`${readOnlyClass} max-w-[220px]`}>{r.notes || "—"}</span></td>

@@ -410,9 +410,10 @@ export type AssetBatchRow =
       location_id: string | null;
       collaborator_id: string | null;
       department: string | null;
+      unit: string;
       original: {
         item_id: string; patrimony_number: string | null; serial_number: string | null; value: number;
-        status: string; location_id: string | null; collaborator_id: string | null; department: string | null;
+        status: string; location_id: string | null; collaborator_id: string | null; department: string | null; unit: string;
       };
     }
   | {
@@ -425,6 +426,7 @@ export type AssetBatchRow =
       location_id: string | null;
       collaborator_id: string | null;
       department: string | null;
+      unit: string;
     };
 
 /** Salva todas as linhas da planilha de patrimônios numa única transação no banco. */
