@@ -383,6 +383,9 @@ export function useCreateAsset() {
   });
 }
 
+/** Unidades (cidades) disponíveis para os ativos. */
+export const ASSET_UNITS = ["Maracás", "Jaguaquara", "Salvador", "Jequié-BA"] as const;
+
 export function useUpdateAsset() {
   const qc = useQueryClient();
   return useMutation({

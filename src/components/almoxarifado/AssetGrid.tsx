@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import {
-  useSaveAssetBatch, useSetItemCategories, useRecordDamage, type AssetBatchRow, type AssetStatus, type InventoryAsset, type InventoryCategory,
+  ASSET_UNITS, useSaveAssetBatch, useSetItemCategories, useRecordDamage, type AssetBatchRow, type AssetStatus, type InventoryAsset, type InventoryCategory,
   type InventoryCollaborator, type InventoryItem, type InventoryLocation, type InventoryMovement,
 } from "@/hooks/useInventory";
 
@@ -457,7 +457,12 @@ export function AssetGrid({
                       <td className="px-2 py-1">{statusSelect}</td>
                       <td className="px-2 py-1"><span className={`${readOnlyClass} max-w-[220px]`}>{r.itemId ? descriptionOf(r.itemId) : "—"}</span></td>
                       <td className="px-2 py-1">{cell("department", { placeholder: "opcional" })}</td>
-                      <td className="px-2 py-1">{cell("unit", { placeholder: DEFAULT_UNIT, className: "w-32" })}</td>
+                      <td className="px-2 py-1">
+                        <select aria-label="Unidade" className={selectClass} value={r.unit || DEFAULT_UNIT}
+                          onChange={(e) => updateRow(r.key, { unit: e.target.value })}>
+                          {ASSET_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+                        </select>
+                      </td>
                       <td className="px-2 py-1">{collabSelect}</td>
                       <td className="px-2 py-1"><span className={readOnlyClass}>{historyText(r.assetId)}</span></td>
                       <td className="px-2 py-1"><span className={`${readOnlyClass} max-w-[220px]`}>{r.notes || "—"}</span></td>

@@ -30,6 +30,7 @@ import {
   useSaveEntryBatch, useSaveExitBatch, useUpdateItem, useUpdateAsset, useUpdateMovement,
 } from "@/hooks/useInventory";
 import { ItemFormDialog } from "@/components/almoxarifado/ItemFormDialog";
+import { ASSET_UNITS } from "@/hooks/useInventory";
 import { buildAlmoxarifadoSheets, downloadAlmoxarifadoExcel, downloadAlmoxarifadoPdf, downloadAtivosExcel, downloadAtivosPdf, type AtivosExportRow } from "@/lib/almoxarifado-export";
 import { ColumnFilter } from "@/components/almoxarifado/ColumnFilter";
 import { type OldAsset } from "@/data/ativos-antigos";
@@ -1919,7 +1920,16 @@ function AtivosPanel({ assets, items, locations, categories, collaborators, move
                 <TableCell><StatusTag status={a.status} /></TableCell>
                 <TableCell className="max-w-[220px] text-xs">{item?.description || "—"}</TableCell>
                 <TableCell>{a.department ?? "—"}</TableCell>
-                <TableCell>{a.unit || "Maracás"}</TableCell>
+                <TableCell>
+                  {canWrite ? (
+                    <Select value={a.unit || "Maracás"} onValueChange={(v) => updateAsset.mutate({ id: a.id, unit: v })}>
+                      <SelectTrigger className="h-8 w-36 border-0 bg-transparent px-0 shadow-none focus:ring-0"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {ASSET_UNITS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  ) : (a.unit || "Maracás")}
+                </TableCell>
                 <TableCell>{collabName(a.collaborator_id)}</TableCell>
                 <TableCell className="text-xs">
                   {hist.length === 0 && "Sem movimentações"}
