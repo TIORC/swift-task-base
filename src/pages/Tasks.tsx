@@ -416,7 +416,7 @@ const Tasks = () => {
                   </Avatar>
                 )}
 
-                {!isGestor && isMyTask && isActive && (
+                {!isGestor && (isMyTask || task.created_by === user?.id) && isActive && (
                   <Button
                     variant="ghost"
                     size="icon"
