@@ -43,7 +43,7 @@ export function clearedTaskFields(
 }
 
 /** Só estes usuários veem a lista de tarefas aguardando aprovação. */
-export const SM_APPROVAL_VIEWER_EMAILS = ["timaracas@orcoma.com.br", "patrick.leite@orcoma.com.br"];
+export const SM_APPROVAL_VIEWER_EMAILS = ["timaracas@orcoma.com.br", "patrick.leite@orcoma.com.br", "patrick@m7agencia.com.br"];
 
 export function canViewSmApprovalTasks(email: string | null | undefined): boolean {
   return SM_APPROVAL_VIEWER_EMAILS.includes((email ?? "").trim().toLowerCase());
