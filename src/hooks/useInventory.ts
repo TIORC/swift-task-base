@@ -384,7 +384,7 @@ export function useCreateAsset() {
 }
 
 /** Unidades (cidades) disponíveis para os ativos. */
-export const ASSET_UNITS = ["Maracás", "Jaguaquara", "Salvador", "Jequié-BA"] as const;
+export const ASSET_UNITS = ["Maracás", "Jaguaquara", "Salvador", "Jequié-BA", "Home Office"] as const;
 
 export function useUpdateAsset() {
   const qc = useQueryClient();
