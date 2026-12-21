@@ -54,6 +54,8 @@ import SocialCampaigns from "./pages/social/SocialCampaigns";
 import SocialKanban from "./pages/social/SocialKanban";
 import SocialCommercial from "./pages/social/SocialCommercial";
 import SocialWorkflows from "./pages/social/SocialWorkflows";
+import { EquipmentOverdueAlert } from "./components/social/EquipmentOverdueAlert";
+import SocialEquipamentos from "./pages/social/SocialEquipamentos";
 import SocialRecurringTasks from "./pages/social/SocialRecurringTasks";
 import SocialEditorialCalendar from "./pages/social/SocialEditorialCalendar";
 import SocialApprovals from "./pages/social/SocialApprovals";
@@ -255,6 +257,7 @@ const AppRoutes = () => (
     <Route path="/social/recorrentes" element={<ProtectedSocial><SocialRecurringTasks /></ProtectedSocial>} />
     <Route path="/social/kanban" element={<Navigate to="/social/tarefas" replace />} />
     <Route path="/social/tarefas" element={<ProtectedSocial><SocialTasks /></ProtectedSocial>} />
+    <Route path="/social/equipamentos" element={<ProtectedSocial><SocialEquipamentos /></ProtectedSocial>} />
     <Route path="/social/calendario-editorial" element={<ProtectedSocial><SocialEditorialCalendar /></ProtectedSocial>} />
     <Route path="/social/aprovacoes" element={<ProtectedSocial><SocialApprovals /></ProtectedSocial>} />
     <Route path="/social/clientes" element={<ProtectedSocial><SocialClients /></ProtectedSocial>} />
@@ -290,6 +293,7 @@ const App = () => (
                 <UserSystemsProvider>
                   <GlobalTimerProvider>
                     <AppRoutes />
+                    <EquipmentOverdueAlert />
                   </GlobalTimerProvider>
                 </UserSystemsProvider>
               </UserRoleProvider>
