@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceStrict, format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Camera, Smartphone, Aperture, Mic, Lightbulb, Move3d, Plane, Radio, Podcast, Cable, Package, HardDrive, Gauge, ImagePlus, History } from "lucide-react";
+import { Camera, Smartphone, Aperture, Mic, Lightbulb, Move3d, Plane, Radio, Podcast, Cable, Package, HardDrive, Gauge, ImagePlus, History, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useSocialAssignableProfiles } from "@/hooks/useTasks";
@@ -31,6 +31,13 @@ type Equipment = {
   brand: string | null; model: string | null; notes: string | null; image_url: string | null;
 };
 type Loan = { id: string; equipment_id: string; user_id: string; borrowed_at: string; returned_at: string | null; expected_return_at: string | null };
+
+const CODE_PREFIXES: Record<string, string> = {
+  "Celular": "CEL", "Câmera": "CAM", "Lente": "LEN", "Áudio": "AUD", "Iluminação": "ILU", "Tripé / Suporte": "TRP",
+  "Estabilizador / Gimbal": "GIM", "Drone": "DRN", "Comunicação": "COM", "Podcast / Transmissão": "POD",
+  "Cabos": "CAB", "Acessórios": "ACS", "Armazenamento": "MEM",
+};
+const NEW_CATEGORY = "__new__";
 
 const CATEGORY_ICONS: Record<string, any> = {
   "Celular": Smartphone, "Câmera": Camera, "Lente": Aperture, "Áudio": Mic, "Iluminação": Lightbulb,
@@ -65,6 +72,11 @@ export default function SocialEquipamentos() {
   const [status, setStatus] = useState("all");
   const [checkout, setCheckout] = useState<Equipment | null>(null);
   const [borrower, setBorrower] = useState<string>("");
+  const [addOpen, setAddOpen] = useState(false);
+  const [newForm, setNewForm] = useState({ name: "", category: "", customCategory: "", brand: "", model: "", notes: "" });
+  const [saving, setSaving] = useState(false);
+  const [newImage, setNewImage] = useState<File | null>(null);
+  const newImagePreview = useMemo(() => (newImage ? URL.createObjectURL(newImage) : null), [newImage]);
   const [borrowedAt, setBorrowedAt] = useState("");
   const [returnAt, setReturnAt] = useState("");
   const [history, setHistory] = useState<Equipment | null>(null);
@@ -98,6 +110,33 @@ export default function SocialEquipamentos() {
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["sm-equipment"] });
     qc.invalidateQueries({ queryKey: ["sm-equipment-my-open-loans"] });
+  };
+
+  const saveNew = async () => {
+    const name = newForm.name.trim();
+    const cat = (newForm.category === NEW_CATEGORY ? newForm.customCategory : newForm.category).trim();
+    if (!name || !cat) return toast.error("Informe o nome e a categoria.");
+    const prefix = CODE_PREFIXES[cat] ?? (cat.normalize("NFD").replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase() || "EQP");
+    const used = (data?.equipment ?? []).filter((e) => e.code.startsWith(prefix + "-")).map((e) => parseInt(e.code.slice(prefix.length + 1), 10)).filter((n) => !isNaN(n));
+    const code = `${prefix}-${String(Math.max(0, ...used) + 1).padStart(3, "0")}`;
+    setSaving(true);
+    let image_url: string | null = null;
+    if (newImage) {
+      const path = `${code}-${Date.now()}.${newImage.name.split(".").pop()}`;
+      const up = await supabase.storage.from("equipment-images").upload(path, newImage, { upsert: true });
+      if (up.error) { setSaving(false); return toast.error(up.error.message); }
+      image_url = supabase.storage.from("equipment-images").getPublicUrl(path).data.publicUrl;
+    }
+    const { error } = await sb.from("sm_equipment").insert({
+      code, name, category: cat, brand: newForm.brand.trim() || null, model: newForm.model.trim() || null, notes: newForm.notes.trim() || null, image_url,
+    });
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success(`Equipamento ${code} cadastrado`);
+    setAddOpen(false);
+    setNewImage(null);
+    setNewForm({ name: "", category: "", customCategory: "", brand: "", model: "", notes: "" });
+    refresh();
   };
 
   const confirmCheckout = async () => {
@@ -142,7 +181,8 @@ export default function SocialEquipamentos() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Equipamentos" description={`${total - inUseCount} disponíveis · ${inUseCount} em uso · ${total} no total`} />
+      <PageHeader title="Equipamentos" description={`${total - inUseCount} disponíveis · ${inUseCount} em uso · ${total} no total`}
+        actions={canEditImages ? <Button className="bg-green-600 text-white hover:bg-green-700" onClick={() => setAddOpen(true)}><Plus className="mr-1 h-4 w-4" /> Novo equipamento</Button> : undefined} />
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
 
       <div className="flex flex-wrap gap-2">
@@ -218,6 +258,65 @@ export default function SocialEquipamentos() {
           {filtered.length === 0 && <p className="text-muted-foreground">Nenhum equipamento encontrado.</p>}
         </div>
       )}
+
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent className="border-green-700/50 bg-black text-white">
+          <DialogHeader><DialogTitle className="text-green-500">Novo equipamento</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Nome *</Label>
+              <Input value={newForm.name} onChange={(e) => setNewForm({ ...newForm, name: e.target.value })} className="border-green-700/60 bg-black focus-visible:ring-green-600" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Categoria *</Label>
+              <Select value={newForm.category} onValueChange={(v) => setNewForm({ ...newForm, category: v })}>
+                <SelectTrigger className="border-green-700/60 bg-black focus:ring-green-600"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                <SelectContent>
+                  {Array.from(new Set([...Object.keys(CODE_PREFIXES), ...categories])).map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                  <SelectItem value={NEW_CATEGORY}>+ Nova categoria...</SelectItem>
+                </SelectContent>
+              </Select>
+              {newForm.category === NEW_CATEGORY && (
+                <Input placeholder="Nome da nova categoria" value={newForm.customCategory} onChange={(e) => setNewForm({ ...newForm, customCategory: e.target.value })} className="border-green-700/60 bg-black focus-visible:ring-green-600" />
+              )}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Marca</Label>
+                <Input value={newForm.brand} onChange={(e) => setNewForm({ ...newForm, brand: e.target.value })} className="border-green-700/60 bg-black focus-visible:ring-green-600" />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Modelo</Label>
+                <Input value={newForm.model} onChange={(e) => setNewForm({ ...newForm, model: e.target.value })} className="border-green-700/60 bg-black focus-visible:ring-green-600" />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Observações</Label>
+              <Input value={newForm.notes} onChange={(e) => setNewForm({ ...newForm, notes: e.target.value })} className="border-green-700/60 bg-black focus-visible:ring-green-600" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Imagem</Label>
+              <label className="flex cursor-pointer items-center gap-3 rounded-md border border-dashed border-green-700/60 p-3 hover:bg-green-950/40">
+                {newImagePreview
+                  ? <img src={newImagePreview} alt="Prévia" className="h-16 w-16 rounded bg-white object-contain" />
+                  : <ImagePlus className="h-6 w-6 text-green-500" />}
+                <span className="text-sm text-white/80">{newImage ? newImage.name : "Clique para escolher uma imagem (opcional)"}</span>
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f && !f.type.startsWith("image/")) toast.error("Envie um arquivo de imagem."); else setNewImage(f ?? null);
+                  e.target.value = "";
+                }} />
+              </label>
+              {newImage && <button type="button" className="text-xs text-red-400 hover:underline" onClick={() => setNewImage(null)}>Remover imagem</button>}
+            </div>
+            <p className="text-xs text-white/60">O código é gerado automaticamente.</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" className="border-green-700/60 bg-transparent text-white hover:bg-green-950 hover:text-white" onClick={() => { setAddOpen(false); setNewImage(null); }}>Cancelar</Button>
+            <Button className="bg-green-600 text-white hover:bg-green-700" disabled={saving} onClick={saveNew}>Cadastrar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!checkout} onOpenChange={(o) => !o && setCheckout(null)}>
         <DialogContent className="border-green-700/50 bg-black text-white">
